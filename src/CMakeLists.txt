@@ -77,6 +77,7 @@ set(SOURCES
     wintimer.cpp
     world/analyzer.cpp
     world/blacksecttint.cpp
+    world/ctf_rules.cpp
     world/energyfx.cpp
     world/grounddecal.cpp
     world/weapontracer.cpp

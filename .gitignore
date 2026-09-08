@@ -69,3 +69,8 @@
 !/.gitignore
 !/README.md
 !/License.txt
+
+# CTF fork documentation and standalone rules tests.
+!/ctf/
+!/tests/
+/tests/build*/
