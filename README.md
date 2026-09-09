@@ -5,6 +5,27 @@ with documentation of the preserved Urban Assault PlayStation prototypes.
 OpenNeoUA already supports Windows x64; this fork develops an additional game
 mode on that engine.
 
+## Upstream credit and temporary GitHub fork status
+
+This work builds on **[TeuZzZ-17/OpenNeoUA](https://github.com/TeuZzZ-17/OpenNeoUA)**
+and its `Marisa-Chan/UA_source` ancestry. Credit for that engine and its existing
+x64 development belongs to those authors and contributors. Our additions are
+the experimental CTF work and accompanying prototype research. The original
+commit history, licences and attribution are retained.
+
+On 8 September 2026, GitHub refused the normal Fork operation with HTTP 403:
+"You cannot fork this repository at this time." We therefore created this
+repository as a **temporary source derivative**, preserving the retained Git
+history. GitHub currently displays it as a standalone repository rather than a
+member of the upstream fork network.
+
+**We will correct the GitHub fork relationship when GitHub permits normal
+forking or reassociation with the upstream repository.** The current hosting
+arrangement is temporary; the engine's authorship and upstream credit remain
+with the original contributors.
+
+## Development status
+
 **Status: CTF research and an independent rules module are available. Playable
 CTF is not yet integrated.** The module compiles with the full engine and its
 standalone tests pass, but game entry, flag presentation, HUD, networking and
