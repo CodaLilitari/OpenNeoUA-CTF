@@ -1,0 +1,4 @@
+# Research checksums describe exact file bytes, including CSV line endings.
+docs/psx-prototypes/** -text
+# The preserved CSV uses CRLF; retain it without flagging CR as trailing space.
+docs/psx-prototypes/PSX_BUILD_FAMILY.csv whitespace=blank-at-eol,blank-at-eof,space-before-tab,cr-at-eol

@@ -63,8 +63,11 @@ drop, return, capture and victory cycle has not yet been demonstrated.
 
 These findings justify continuing PSX gameplay and compiled-code analysis.
 They do not establish that a public PSX source release exists or that the new
-module reproduces historical behavior. Raw discs, overlays, RAM and emulator
-captures are retained in the separate local research corpus.
+module reproduces historical behavior. The repository's
+[prototype documentation](../docs/psx-prototypes/README.md) includes the article,
+reproducible evidence, build metadata and three selected emulator captures.
+Raw discs, overlays, RAM and the remaining runtime artifacts stay in the separate
+local research corpus.
 
 ## Integration acceptance
 

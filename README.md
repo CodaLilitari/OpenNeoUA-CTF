@@ -1,4 +1,36 @@
-# OpenNeoUA
+# OpenNeoUA-CTF
+
+An experimental Capture the Flag fork of the **full OpenNeoUA game engine**,
+with documentation of the preserved Urban Assault PlayStation prototypes.
+OpenNeoUA already supports Windows x64; this fork develops an additional game
+mode on that engine.
+
+**Status: CTF research and an independent rules module are available. Playable
+CTF is not yet integrated.** The module compiles with the full engine and its
+standalone tests pass, but game entry, flag presentation, HUD, networking and
+save/replay integration remain outstanding. The rebuilt baseline also has an
+unresolved first-menu crash in the isolated Wine test; native Windows gameplay
+has not been verified for this rebuilt candidate.
+
+- [PlayStation prototype documentation and research index](docs/psx-prototypes/README.md)
+- [Prototype article](docs/psx-prototypes/article.md) and
+  [reproducible evidence](docs/psx-prototypes/PUBLIC_EVIDENCE.md)
+- [CTF development notes](ctf/README.md), [test results](ctf/RULES_TESTS.md) and
+  [engine integration plan](ctf/INTEGRATION_NOTES.md)
+
+The `ctf` branch starts at retained source revision
+`e9a3c7880f7a3a3689ab4fcfbb9a6b39b6a18014`. Later upstream changes have not been
+merged into this branch. The original experimental rules were added in
+`55153f8652037cba2849ef649e589516b6c9e41f`; their configurable defaults do not
+claim to reproduce the historical PSX rules.
+
+The engine is derived from [TeuZzZ-17/OpenNeoUA](https://github.com/TeuZzZ-17/OpenNeoUA)
+and the earlier `Marisa-Chan/UA_source` lineage. Existing source history, licences
+and credits are retained. The prototype documentation adds original analysis
+and three identified gameplay illustrations; it does not include prototype
+discs, executables, memory dumps or an original PSX source-code archive.
+
+## About the upstream engine
 
 OpenNeoUA is an independent, open-source and non-commercial evolution of the
 `UA_source`/OpenUA engine for **Urban Assault**. It modernizes real engine
@@ -27,7 +59,8 @@ If MSYS2 asks you to close the terminal, close it and reopen it before continuin
 4. Install all required dependencies:
 pacman -S --needed mingw-w64-x86_64-toolchain mingw-w64-x86_64-cmake mingw-w64-x86_64-SDL2 mingw-w64-x86_64-SDL2_image mingw-w64-x86_64-SDL2_ttf mingw-w64-x86_64-SDL2_net mingw-w64-x86_64-openal mingw-w64-x86_64-libvorbis mingw-w64-x86_64-ffmpeg mingw-w64-x86_64-lua
 
-5. Download the source code ZIP from:
+5. Clone this fork's `ctf` branch, or download that branch's source ZIP from
+the repository page. The upstream source is separately available at:
 https://github.com/TeuZzZ-17/OpenNeoUA
 
 
