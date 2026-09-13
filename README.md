@@ -5,7 +5,7 @@ with documentation of the preserved Urban Assault PlayStation prototypes.
 OpenNeoUA already supports Windows x64; this fork develops an additional game
 mode on that engine.
 
-## Upstream credit and temporary GitHub fork status
+## Upstream credit and current GitHub fork
 
 This work builds on **[TeuZzZ-17/OpenNeoUA](https://github.com/TeuZzZ-17/OpenNeoUA)**
 and its `Marisa-Chan/UA_source` ancestry. Credit for that engine and its existing
@@ -13,16 +13,19 @@ x64 development belongs to those authors and contributors. Our additions are
 the experimental CTF work and accompanying prototype research. The original
 commit history, licences and attribution are retained.
 
-On 8 September 2026, GitHub refused the normal Fork operation with HTTP 403:
-"You cannot fork this repository at this time." We therefore created this
-repository as a **temporary source derivative**, preserving the retained Git
-history. GitHub currently displays it as a standalone repository rather than a
-member of the upstream fork network.
+The current public source is
+[CodaLilitari/OpenNeoUA-CTF](https://github.com/CodaLilitari/OpenNeoUA-CTF/tree/main),
+a GitHub fork of **TeuZzZ-17/OpenNeoUA**, with `main` as its publishing branch.
+It preserves the original source commits and attribution. Andrei's earlier
+repository remains a private preservation copy.
 
-**We will correct the GitHub fork relationship when GitHub permits normal
-forking or reassociation with the upstream repository.** The current hosting
-arrangement is temporary; the engine's authorship and upstream credit remain
-with the original contributors.
+On 8 September 2026, GitHub refused the original account's normal Fork
+operation with HTTP 403: "You cannot fork this repository at this time."
+The initial Andrei-hosted repository was therefore created as a temporary
+standalone source derivative, preserving its retained Git history. That is a
+historical hosting event; the new Coda repository belongs to the upstream fork
+network. The engine's authorship and upstream credit remain with the original
+contributors.
 
 ## Development status
 
@@ -80,8 +83,8 @@ If MSYS2 asks you to close the terminal, close it and reopen it before continuin
 4. Install all required dependencies:
 pacman -S --needed mingw-w64-x86_64-toolchain mingw-w64-x86_64-cmake mingw-w64-x86_64-SDL2 mingw-w64-x86_64-SDL2_image mingw-w64-x86_64-SDL2_ttf mingw-w64-x86_64-SDL2_net mingw-w64-x86_64-openal mingw-w64-x86_64-libvorbis mingw-w64-x86_64-ffmpeg mingw-w64-x86_64-lua
 
-5. Clone this fork's `ctf` branch, or download that branch's source ZIP from
-the repository page. The upstream source is separately available at:
+5. Clone [this public fork's `main` branch](https://github.com/CodaLilitari/OpenNeoUA-CTF/tree/main),
+or download its source ZIP from the repository page. The upstream source is separately available at:
 https://github.com/TeuZzZ-17/OpenNeoUA
 
 
