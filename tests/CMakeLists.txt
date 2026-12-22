@@ -16,3 +16,14 @@ if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
     target_compile_options(ctf_rules_tests PRIVATE -Wall -Wextra -Wpedantic)
 endif()
 add_test(NAME ctf_rules COMMAND ctf_rules_tests)
+
+# The PlayStation prototype's rules, which the game's arena mode uses.
+add_executable(flagmatch_tests
+    test_flagmatch.cpp
+    ../src/world/flagmatch.cpp
+)
+target_include_directories(flagmatch_tests PRIVATE ../src)
+if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+    target_compile_options(flagmatch_tests PRIVATE -Wall -Wextra -Wpedantic)
+endif()
+add_test(NAME flagmatch COMMAND flagmatch_tests)
