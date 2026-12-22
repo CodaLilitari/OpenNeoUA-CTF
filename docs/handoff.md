@@ -19,7 +19,10 @@ Written on 22 December 2026 by Red (Claude). The feature itself is described in
 ## Next, roughly in order
 
 1. **Play it.** Everything so far is the AI against itself. The strengths of the opponents
-   are the table `ArenaSkills` in `src/world/arena.cpp`.
+   are the table `ArenaSkills` in `src/world/arena.cpp`. Two rules of the prototype may turn
+   out to be no fun and are easy to change: a flag that can be shot at from inside one's own
+   Host Station's sector, and the easy flag of a faction that is out
+   ([both](psx-ctf.md#what-is-different-here)).
 2. **A real Windows PC.** The build below has only run under Wine.
 3. **The current upstream.** This fork is on the state of September 2026. Upstream has
    since moved to SDL3 and Vulkan, split the large source files and changed the data

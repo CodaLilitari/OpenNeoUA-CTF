@@ -32,20 +32,23 @@ The last Host Station wins.
 
 ## The prototype's rules
 
-"Seen" means observed in the running prototype, "read" means taken from its program only.
+"Seen" means observed in the running prototype, "helped" that something was changed first to
+see it, "read" that it is taken from the program only.
+[OpenUrbanAssaultPSX](https://github.com/CodaLilitari/OpenUrbanAssaultPSX/blob/main/docs/ctf.md)
+has the addresses and what was changed, and a tool that repeats it all on your own disc.
 
 | Rule | |
 |---|---|
 | Every Host Station has one flag. Its home is the sector the Host Station starts in. | seen |
 | A shot that hits the ground of the home sector takes the flag. The unit that fired it has the flag. | seen |
-| Only a unit that is still alive and belongs to another faction can take it. | read |
-| While the flag is at home, that sector takes no damage. | read |
-| A carrier that enters the sector of its own Host Station scores one point. | seen |
-| That is the sector the Host Station is in at that moment. There is no fixed base. | read |
-| The carrier's own flag does not have to be at home. | read |
+| Only a unit that is still alive and belongs to another faction can take it. | helped |
+| While the flag is at home, that sector takes no damage from shots. | seen |
+| A carrier that enters the sector of its own Host Station scores one point. | helped |
+| That is the sector the Host Station is in at that moment. There is no fixed base. | helped |
+| The carrier's own flag does not have to be at home. | helped |
 | When the carrier is destroyed, the flag is home again at once. It never lies on the ground. | seen |
-| Ten captures win the match. | seen, with the score set to nine beforehand |
-| The match also ends when only one faction still has a Host Station. | read |
+| Ten captures win the match. | helped |
+| The match also ends when only one faction still has a Host Station. | helped |
 | Kills give no points in Capture the Flag. | read |
 | The flag of a destroyed faction stays and can still be taken. | read |
 
@@ -96,11 +99,19 @@ They are maps of the PC game: terrain, ownership of the sectors and the factions
 - A flag's home sector is protected for the whole match, not only while the flag is there,
   and nothing can be built on it. In the prototype an AI that conquers the empty sector
   never goes for that flag again, because it skips sectors it already owns.
-- Only vehicles can carry a flag. In the prototype's program a gun can as well, so a Host
-  Station whose guns reach a flag would score with every shot. This was read, not seen.
+- Only vehicles can carry a flag. In the prototype a gun can as well, so a Host Station
+  whose guns reach a flag scores with every shot.
+- If a vehicle dies while its shot is still in the air, the leader of its squad gets the
+  flag. The engine passes a dead unit's shots on like that. In the prototype nobody gets it.
+- A carrier that is shot down loses the flag at once. In the prototype it keeps the flag
+  until its wreck is on the ground.
 - The home sector belongs to its faction from the start. On a few maps a Host Station
   starts on somebody else's ground.
 - The number of flags can be chosen. The prototype always plays to ten.
+
+Two things are as in the prototype and may surprise. A vehicle in the sector of its own Host
+Station scores with every shot that reaches a flag from there. And the flag of a faction
+that is out of the match is an easy point for everybody else.
 
 **Opponents**
 
@@ -109,6 +120,8 @@ They are maps of the PC game: terrain, ownership of the sectors and the factions
 - In Capture the Flag the AI does not set out to destroy Host Stations. When it did, most
   matches between four factions were over within five minutes, before anybody had scored.
   A Host Station can still be destroyed, and its faction is then out.
+- One squad goes after a thief, and the others go on playing. In the prototype a Host
+  Station picks no other target until its flag is home.
 
 **Around it**
 
@@ -116,7 +129,8 @@ They are maps of the PC game: terrain, ownership of the sectors and the factions
   player the Resistance and has the sixteen arenas.
 - The end names the real winner. In the build of 14 May the loser reads "You Are
   Victorious" as well.
-- The match closes ten seconds after it is decided.
+- The match closes ten seconds after it is decided. It is also over when the player's Host
+  Station is gone, in Spectator Mode too.
 - In Deathmatch a destroyed Host Station is one point. The units that go down with it do
   not count.
 
@@ -125,8 +139,14 @@ They are maps of the PC game: terrain, ownership of the sectors and the factions
 - Capture the Flag between people over the network. The prototype has none either.
 - Saving a game in an arena. Restart begins the match again.
 
-## Two things about the maps
+## Four things about the maps
 
+- A few maps name the wrong Host Station: The Race gives everybody the Resistance's. The
+  network game never uses that number, so nobody noticed. Arenas give each faction its own,
+  as the network game does and as the prototype's copy of that map has it.
+- On map 142 both key sectors of the Stoudson Bomb are homes of flags. A home cannot be
+  conquered, so in Capture the Flag nobody can arm that bomb. It is not one of the
+  prototype's sixteen.
 - Fort Bravo has a Stoudson Bomb with a countdown of thirty minutes, and the Resistance
   holds it from the start. Whoever leaves it alone has lost when it goes off.
 - On All VS ME ! the AI's Taerkasten aircraft often hang on a ridge. That is how the
@@ -175,12 +195,17 @@ On 22 December 2026, with the computer playing every side, on Linux without a gr
 card and with the Windows build under Wine 11.
 
 - **All sixteen arenas, Capture the Flag, at all three strengths, an hour of game time
-  each.** No crash. Flags were taken in all 48 matches and captured in 40. 24 matches were
-  decided within the hour, 17 of them by the ten flags.
+  each.** No crash. Flags were taken in all 48 matches and captured in 39. 19 matches were
+  decided within the hour, 11 of them by the ten flags.
 - **All sixteen arenas, Deathmatch, at all three strengths, an hour each.** No crash.
+  21 of the 48 matches were decided.
+- **All 54 multiplayer maps, both modes, three minutes each.** They load, every faction has
+  its own Host Station, and nothing crashed.
 - **All sixteen arenas in both modes, twelve minutes each, under the address and
   undefined-behaviour checkers.** Nothing in the new code. The older code has two integer
   overflows in `system/sound.cpp`, in the position inside a looping sound.
+- **A second pair of eyes** went through the whole change without having seen it being
+  written. What it found is fixed or described above.
 - **The rules module.** Its test repeats what was recorded from the prototype on its first
   arena, goes through the special cases one by one, and plays 200 random matches in which
   no flag may get lost and no point may come from nowhere.
@@ -201,7 +226,8 @@ strengths of the AI are set by numbers, not by feel.
 - **Eleven of the 54 multiplayer maps wrote over memory while loading**, in network games
   too. The game's `inetrobo.scr` describes a Host Station's gun without saying which gun
   it means, and the engine then wrote to gun number -1. It now means the first one
-  (`world/parsers.cpp`).
+  (`world/parsers.cpp`). The Ghorkovs' Host Station has its gun on those maps now, so both
+  sides of a network game need a build with this fix.
 - **The menu crashed on a display that does not offer 640x480.** The engine then takes the
   largest mode it knows, but the buttons were laid out for that mode and drawn into an
   interface 480 lines high. This is the crash in the first menu that the September notes
