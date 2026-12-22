@@ -2297,6 +2297,15 @@ int VhclProtoParser::Handle(ScriptParser::Parser &parser, const std::string &p1,
         return &_vhcl->unit_guns.at(_unitGunID);
     };
 
+    // The game's own scripts/inetrobo.scr leaves out robo_act_gun for a Host Station with
+    // a single gun, and means that gun.
+    auto getRoboGun = [this, robo]() -> TRoboGun &
+    {
+        static TRoboGun missing;
+        const size_t id = _gunID < 0 ? 0 : _gunID;
+        return id < robo->guns.size() ? robo->guns[id] : missing;
+    };
+
     auto getColl = [this]() -> TRoboColl *
     {
         if ( _collID < 0 || (size_t)_collID >= _vhcl->coll.roboColls.size() )
@@ -3689,35 +3698,35 @@ int VhclProtoParser::Handle(ScriptParser::Parser &parser, const std::string &p1,
     }
     else if ( !StriCmp(p1, "robo_gun_pos_x") )
     {
-        robo->guns[ _gunID ].pos.x = parser.stof(p2, 0);
+        getRoboGun().pos.x = parser.stof(p2, 0);
     }
     else if ( !StriCmp(p1, "robo_gun_pos_y") )
     {
-        robo->guns[ _gunID ].pos.y = parser.stof(p2, 0);
+        getRoboGun().pos.y = parser.stof(p2, 0);
     }
     else if ( !StriCmp(p1, "robo_gun_pos_z") )
     {
-        robo->guns[ _gunID ].pos.z = parser.stof(p2, 0);
+        getRoboGun().pos.z = parser.stof(p2, 0);
     }
     else if ( !StriCmp(p1, "robo_gun_dir_x") )
     {
-        robo->guns[ _gunID ].dir.x = parser.stof(p2, 0);
+        getRoboGun().dir.x = parser.stof(p2, 0);
     }
     else if ( !StriCmp(p1, "robo_gun_dir_y") )
     {
-        robo->guns[ _gunID ].dir.y = parser.stof(p2, 0);
+        getRoboGun().dir.y = parser.stof(p2, 0);
     }
     else if ( !StriCmp(p1, "robo_gun_dir_z") )
     {
-        robo->guns[ _gunID ].dir.z = parser.stof(p2, 0);
+        getRoboGun().dir.z = parser.stof(p2, 0);
     }
     else if ( !StriCmp(p1, "robo_gun_type") )
     {
-        robo->guns[ _gunID ].robo_gun_type = parser.stol(p2, NULL, 0);
+        getRoboGun().robo_gun_type = parser.stol(p2, NULL, 0);
     }
     else if ( !StriCmp(p1, "robo_gun_name") )
     {
-        robo->guns[ _gunID ].robo_gun_name = p2;
+        getRoboGun().robo_gun_name = p2;
     }
     else if ( !StriCmp(p1, "unit_num_guns") )
     {
