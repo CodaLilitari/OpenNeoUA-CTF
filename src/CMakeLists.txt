@@ -76,9 +76,13 @@ set(SOURCES
     winp.cpp
     wintimer.cpp
     world/analyzer.cpp
+    world/arena.cpp
+    world/arenadraw.cpp
+    world/arenamenu.cpp
     world/blacksecttint.cpp
     world/ctf_rules.cpp
     world/energyfx.cpp
+    world/flagmatch.cpp
     world/grounddecal.cpp
     world/weapontracer.cpp
     world/luaevents.cpp

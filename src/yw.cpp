@@ -2302,6 +2302,9 @@ size_t NC_STACK_ypaworld::Process(base_64arg *arg)
             CrashDiag::SetPhase("WorldPostUpdate");
             sub_445230(this);
 
+            if ( !gameplayFrozen )
+                ArenaUpdate();
+
             uint32_t v41 = profiler_begin();
 
             if ( _isNetGame && !gameplayFrozen )
@@ -3788,6 +3791,11 @@ void NC_STACK_ypaworld::ypaworld_func129(yw_arg129 *arg)
         return;
 
     Common::Point sec = World::PositionToSectorID( arg->pos );
+
+    // Capture the Flag: a shot at a flag's home takes the flag and leaves the ground alone.
+    if ( ArenaGroundHit(arg, sec) )
+        return;
+
     cellArea &cell = _cells.At(sec);
 
     if ( cell.IsGamePlaySector() && cell.PurposeType != cellArea::PT_CONSTRUCTING )
@@ -4745,6 +4753,8 @@ size_t NC_STACK_ypaworld::ypaworld_func148(ypaworld_arg148 *arg)
         return 0;
     else if ( UserInSec  && !arg->field_C )
         return 0;
+    else if ( !arg->field_C && ArenaIsFlagHome(arg->CellId) )
+        return 0;
     else if ( cell.PurposeType == cellArea::PT_POWERSTATION )
         PowerStationErase(&cell);
     else if ( (cell.PurposeType == cellArea::PT_TECHUPGRADE || cell.PurposeType == cellArea::PT_GATECLOSED || cell.PurposeType == cellArea::PT_GATEOPENED) && !arg->field_C )
@@ -5131,11 +5141,13 @@ void NC_STACK_ypaworld::DeleteLevel()
     if ( _GameShell )
         _GameShell->samples1_info.Position = vec3d();
 
-    if ( _gameWasNetGame )
+    // The multiplayer maps change the unit data.
+    if ( _gameWasNetGame || _arena.Running )
     {
         LoadProtosScript(_initScriptFilePath);
     }
 
+    _arena.Running = false;
     EndLevelTeardown();
 }
 
@@ -5161,6 +5173,7 @@ void NC_STACK_ypaworld::BeginLevelTeardown()
     ClearMinigunTracers();
     ClearProceduralEnergyFX();
     ClearGroundDecals();
+    ArenaFreeModels();
     _damageHoverTargets.clear();
     _inBuildProcess.clear();
     _debugAoeRings.clear();
@@ -5689,6 +5702,7 @@ void sb_0x4e75e8__sub1(NC_STACK_ypaworld *yw, int mode)
         case ENVMODE_SELPLAYER:
         case ENVMODE_HELP:
         case ENVMODE_DATABASE:
+        case ENVMODE_ARENA:
             menu_map  = yw->_globalMapRegions.menu_map[v38].PicName;
             rollover_map = yw->_globalMapRegions.settings_map[v38].PicName;
             break;
@@ -6008,6 +6022,16 @@ bool NC_STACK_ypaworld::CreateTitleControls(){
                 }
             }
         }
+    }
+
+    if ( v70 )
+    {
+        // In the gap between Multiplayer and Input Settings.
+        btn_64arg.ypos = _screenSize.y * 0.3708333333333333;
+        btn_64arg.caption = Locale::Text::OpenUA(Locale::OUA_ARENA);
+        btn_64arg.upCode = UIWidgets::MAIN_MENU_EVENT_IDS::BTN_ARENA_UP;
+        btn_64arg.button_id = UIWidgets::MAIN_MENU_WIDGET_IDS::BTN_ARENA;
+        v70 = _GameShell->titel_button->Add(&btn_64arg);
     }
 
     if ( !v70 )
@@ -9468,6 +9492,8 @@ bool NC_STACK_ypaworld::OpenGameShell()
     if (!this->CreateAboutControls()) return false;
     printf("Creating CreateDatabaseControls\n");
     if (!this->CreateDatabaseControls()) return false;
+    printf("Creating CreateArenaControls\n");
+    if (!this->CreateArenaControls()) return false;
 
     dword_5A50B6 = menuWidth - _fontVBScrollW;
 
@@ -9496,6 +9522,9 @@ bool NC_STACK_ypaworld::OpenGameShell()
         break;
     case ENVMODE_NETPLAY:
         _GameShell->network_button->ShowScreen();
+        break;
+    case ENVMODE_ARENA:
+        _GameShell->ShowArenaMenu();
         break;
     }
 
@@ -9617,6 +9646,13 @@ void NC_STACK_ypaworld::CloseGameShell()
             _GameShell->about_button->HideScreen();
             _GameShell->about_button->Delete();
             _GameShell->about_button = NULL;
+        }
+
+        if ( _GameShell->arena_button )
+        {
+            _GameShell->arena_button->HideScreen();
+            _GameShell->arena_button->Delete();
+            _GameShell->arena_button = NULL;
         }
 
         if ( _GameShell->network_button )
@@ -9960,7 +9996,8 @@ size_t NC_STACK_ypaworld::ypaworld_func161(yw_arg161 *arg)
             {
                 if ( LoadHightMap(mapp.HgtStr) )
                 {
-                    std::vector<MapRobo> playAsRobos = BriefingReorderRobosForPlayAs(mapp.Robos);
+                    std::vector<MapRobo> playAsRobos = _arena.Running ? ArenaRobos(mapp.Robos)
+                                                                      : BriefingReorderRobosForPlayAs(mapp.Robos);
 
                     if ( yw_createRobos(playAsRobos) )
                     {
@@ -9969,7 +10006,9 @@ size_t NC_STACK_ypaworld::ypaworld_func161(yw_arg161 *arg)
                             if ( _levelInfo.Mode != 1 )
                             {
                                 yw_InitSquads(mapp.Squads);
-                                InitBuddies();
+                                // The squads that go from level to level belong to the campaign.
+                                if ( !_arena.Running )
+                                    InitBuddies();
 
                                 for (int yy = 0; yy < _mapSize.y; yy++)
                                 {

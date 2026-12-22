@@ -2311,6 +2311,40 @@ static void yw_RenderCustomMapMarkers(NC_STACK_ypaworld *yw)
     }
 }
 
+// Capture the Flag: a flag in the color of its faction, for the map and the scores.
+void yw_DrawArenaFlagIcon(NC_STACK_ypaworld *yw, int owner, int left, int top, int size, uint8_t opacity)
+{
+    const SDL_Color tint = yw_GetUiOwnerTintColor(yw, owner);
+    StatusIconRenderBitmapTinted(yw, StatusIconLoad("Interface/Arena/flag.svg", size, size),
+                                 left, top, size, &tint, opacity);
+}
+
+// The homes of the flags, and whoever carries one of them.
+static void yw_RenderArenaMarks(NC_STACK_ypaworld *yw, int size)
+{
+    const std::vector<NC_STACK_ypaworld::TArenaMark> marks = yw->ArenaMarks();
+    if ( marks.empty() )
+        return;
+
+    Common::Rect clipRect;
+    clipRect.left = robo_map.field_200;
+    clipRect.top = robo_map.field_204;
+    clipRect.right = robo_map.field_200 + robo_map.field_1F8 - 1;
+    clipRect.bottom = robo_map.field_204 + robo_map.field_1FC - 1;
+    GFX::Engine.raster_func211(clipRect);
+
+    for ( const NC_STACK_ypaworld::TArenaMark &mark : marks )
+    {
+        const Common::Point p = sub_4F681C(mark.pos);
+        if ( p.x < clipRect.left || p.x > clipRect.right || p.y < clipRect.top || p.y > clipRect.bottom )
+            continue;
+
+        // The foot of the pole marks the place.
+        yw_DrawArenaFlagIcon(yw, mark.owner, p.x + yw->_screenSize.x / 2 - size / 5,
+                             p.y + yw->_screenSize.y / 2 - size, size, mark.opacity);
+    }
+}
+
 static void yw_RenderCustomHudRadarMarkers(NC_STACK_ypaworld *yw)
 {
     // Keep personal map annotations useful after the large strategic map is
@@ -4433,6 +4467,7 @@ void sb_0x4f8f64(NC_STACK_ypaworld *yw)
 {
     yw_RenderNeutralMapLeftBorder(yw);
     yw_RenderLegacyStrategicMap(yw);
+    yw_RenderArenaMarks(yw, 2 * yw_RoboMapMarkerSizePx());
     yw_RenderCustomMapMarkers(yw);
     yw_RenderMapTitleToolbar(yw);
 }
@@ -6225,6 +6260,8 @@ void sb_0x4d7c08__sub0(NC_STACK_ypaworld *yw)
             sb_0x4d7c08__sub0__sub0(yw);
             sb_0x4d7c08__sub0__sub2(yw);
         }
+
+        yw->RenderArenaHud(up_panel.field_1CC + yw->_fontH / 2);
 
         // Ordinary GUI windows are foreground UI. Render them after world/HUD
         // overlays so status bars and other gameplay indicators cannot bleed
@@ -12068,6 +12105,10 @@ void NC_STACK_ypaworld::ypaworld_func64__sub7__sub6(TInputState *inpt)
         if ( _isNetGame )
             a4 |= 0xE00;
 
+        // An arena can start over, but there is nothing to save or load.
+        if ( _arena.Running )
+            a4 = 0x600;
+
         if ( inpt->ClickInf.selected_btn == &exit_menu )
         {
             if ( _GameShell )
@@ -16583,6 +16624,7 @@ void sb_0x4d7c08__sub0__sub4__sub2__sub0(NC_STACK_ypaworld *yw)
 
     // Draw custom annotations last so they remain readable above unit icons and
     // cooldown bars while the player is controlling a unit.
+    yw_RenderArenaMarks(yw, 14);
     yw_RenderCustomHudRadarMarkers(yw);
 }
 

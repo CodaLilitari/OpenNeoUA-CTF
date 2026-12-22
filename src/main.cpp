@@ -92,6 +92,7 @@ int ProcessGameplayFrame()
     {
         CrashDiag::Breadcrumb("LEVEL", "leave level=%d state=%d", levelInfo.LevelID, levelInfo.State);
         CrashDiag::SetPhase("DeleteLevel");
+        const bool wasArena = ypaworld->_arena.Running;
         ypaworld->DeleteLevel();
 
         if ( dword_513638 || levelInfo.State == TLevelInfo::STATE_ABORTED )
@@ -110,7 +111,14 @@ int ProcessGameplayFrame()
         if ( userdata.remoteMode )
             v0 = 0;
 
-        if ( userdata.EnvMode == ENVMODE_NETPLAY )
+        if ( wasArena )
+        {
+            // Back to the arena menu. There is no debriefing and nothing to save.
+            userdata.returnToTitle = false;
+            userdata.EnvMode = ENVMODE_ARENA;
+            ypaworld->_levelInfo.State = TLevelInfo::STATE_MENU;
+        }
+        else if ( userdata.EnvMode == ENVMODE_NETPLAY )
         {
             userdata.returnToTitle = true;
             userdata.EnvMode = ENVMODE_SINGLEPLAY;
@@ -147,9 +155,23 @@ int ProcessGameplayFrame()
     {
         CrashDiag::Breadcrumb("LEVEL", "restart level=%d", levelInfo.LevelID);
         CrashDiag::SetPhase("RestartDeleteLevel");
+        const bool wasArena = ypaworld->_arena.Running;
         ypaworld->DeleteLevel();
 
-        if ( !ypaworld->LoadGame( fmt::sprintf("save:%s/%d.rst", userdata.UserName, levelInfo.LevelID) ) )
+        if ( wasArena )
+        {
+            // An arena has no restart file; it simply begins again.
+            if ( !ypaworld->LoadSettings("settings.tmp",
+                                         userdata.UserName,
+                                         (World::SDF_BUDDY | World::SDF_PROTO | World::SDF_USER),
+                                         false) ||
+                 !ypaworld->ArenaCreateLevel() )
+            {
+                ypa_log_out("Sorry, unable to restart this arena!\n");
+                return 0;
+            }
+        }
+        else if ( !ypaworld->LoadGame( fmt::sprintf("save:%s/%d.rst", userdata.UserName, levelInfo.LevelID) ) )
         {
             ypa_log_out("Warning, load error\n");
         }
@@ -322,6 +344,46 @@ int ProcessReplayFrame()
     return 1;
 }
 
+// -arena LEVEL [ctf|dm] [easy|normal|hard] goes straight to an arena.
+// -simulate MINUTES then plays that much of it without drawing it, as fast as the
+// computer can, and quits. With game.spectator_mode the AI plays for everybody. The
+// log tells what happened: docs/psx-ctf.md.
+static bool startArena = false;
+static int32_t simulateTime = 0;
+
+static void ReadArenaArguments()
+{
+    using Setup = World::TArenaSetup;
+
+    const std::vector<std::string> &args = System::GetCmdLineArray();
+    Setup &setup = ypaworld->_arena.Setup;
+
+    const int32_t arena = System::FindCmdLineArg("-arena");
+    if ( arena < 0 || arena + 1 >= (int32_t)args.size() )
+        return;
+
+    setup.LevelID = atoi(args[arena + 1].c_str());
+    startArena = true;
+
+    for (const std::string &arg : args)
+    {
+        if ( arg == "ctf" )
+            setup.Mode = Setup::MODE_CTF;
+        else if ( arg == "dm" )
+            setup.Mode = Setup::MODE_DEATHMATCH;
+        else if ( arg == "easy" )
+            setup.Skill = Setup::SKILL_EASY;
+        else if ( arg == "normal" )
+            setup.Skill = Setup::SKILL_NORMAL;
+        else if ( arg == "hard" )
+            setup.Skill = Setup::SKILL_HARD;
+    }
+
+    const int32_t simulate = System::FindCmdLineArg("-simulate");
+    if ( simulate >= 0 && simulate + 1 < (int32_t)args.size() )
+        simulateTime = std::max(0, atoi(args[simulate + 1].c_str())) * 60 * 1024;
+}
+
 int ProcessMenuFrame()
 {
     userdata.GlobalTime = world_update_arg.TimeStamp;
@@ -329,6 +391,23 @@ int ProcessMenuFrame()
     userdata.Input = &input_states;
 
     ypaworld->ProcessGameShell();
+
+    if ( startArena )
+    {
+        startArena = false;
+        const int level = ypaworld->_arena.Setup.LevelID;
+        if ( ypaworld->ArenaPlayable(level) )
+        {
+            userdata.envAction.action = EnvAction::ACTION_ARENA;
+            userdata.envAction.params[0] = level;
+        }
+        else
+        {
+            ypa_log_out("-arena %d: this is not a multiplayer map\n", level);
+            if ( simulateTime > 0 )
+                return 0;
+        }
+    }
 
     if ( userdata.envAction.action == EnvAction::ACTION_QUIT )
         return 0;
@@ -404,6 +483,34 @@ int ProcessMenuFrame()
         if ( !ypaworld->ypaworld_func179(&v22) )
         {
             ypa_log_out("Sorry, unable to init this level for network!\n");
+            ypaworld->DeinitGameShell();
+
+            return 0;
+        }
+
+        GameScreenMode = GAME_SCREEN_MODE_GAME;
+        Input::Engine.QueryInput(&input_states);
+    }
+    else if ( userdata.envAction.action == EnvAction::ACTION_ARENA )
+    {
+        CrashDiag::Breadcrumb("LEVEL", "arena start requested level=%d", userdata.envAction.params[0]);
+        CrashDiag::SetPhase("ArenaStart");
+        userdata.SaveSettings();
+
+        // The multiplayer maps set their own unit data. As after a network game, the
+        // player's own comes back from this file when the arena is over.
+        if ( !userdata.SaveBuildProtoState() )
+            return 0;
+
+        dword_513638 = 1;
+
+        ypaworld->CloseGameShell();
+
+        GameScreenMode = GAME_SCREEN_MODE_UNKNOWN;
+
+        if ( !ypaworld->ArenaCreateLevel() )
+        {
+            ypa_log_out("Sorry, unable to init this arena!\n");
             ypaworld->DeinitGameShell();
 
             return 0;
@@ -509,6 +616,23 @@ int ProcessNextFrame()
     else
     {
         input_states.Period++;
+    }
+
+    if ( simulateTime > 0 && GameScreenMode == GAME_SCREEN_MODE_GAME )
+    {
+        input_states = TInputState();
+        input_states.Period = 32;
+        ypaworld->setYW_dontRender(true);
+        GFX::Engine.FpsMaxTicks = 0;
+
+        simulateTime -= input_states.Period;
+        if ( ypaworld->_arena.Decided() )
+            return 0;
+        if ( simulateTime <= 0 )
+        {
+            ypaworld->ArenaLogScores();
+            return 0;
+        }
     }
 
     world_update_arg.DTime = input_states.Period;
@@ -799,6 +923,7 @@ int WinMain__sub0__sub1()
 
     GameScreenMode = GAME_SCREEN_MODE_MENU;
     ReadSnapsDir();
+    ReadArenaArguments();
 
     return 1;
 }

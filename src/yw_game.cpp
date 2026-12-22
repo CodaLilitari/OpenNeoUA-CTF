@@ -566,6 +566,13 @@ bool NC_STACK_ypaworld::yw_createRobos(const std::vector<MapRobo> &Robos)
                         v20 = _maxReloadConst;
                     }
 
+                    // In an arena everybody starts with what the map gives them, and
+                    // nothing comes along from the campaign.
+                    if ( _arena.Running )
+                    {
+                        v12 = roboInf.Energy;
+                        v20 = 0;
+                    }
                 }
 
                 robo->_owner = roboInf.Owner;
@@ -4348,6 +4355,8 @@ void NC_STACK_ypaworld::RenderGame(base_64arg *bs64, int a2)
 
     RenderGroundDecals(&rndrs);
 
+    RenderArenaFlags(&rndrs);
+
     yw_RenderTransientVPs(this, &_transientVPs, &rndrs);
 
     bs64->field_C = rndrs.adeCount;
@@ -7144,7 +7153,7 @@ void NC_STACK_ypaworld::EnableLevelPasses()
                 _globalMapRegions.MapRegions[ lvl ].Status = TMapRegionInfo::STATUS_ENABLED;
         }
     }
-    else if ( _levelInfo.State == TLevelInfo::STATE_ABORTED && !yw_RestoreVehicleData() )
+    else if ( _levelInfo.State == TLevelInfo::STATE_ABORTED && !_arena.Running && !yw_RestoreVehicleData() )
     {
         ypa_log_out("yw_RestoreVehicleData() failed.\n");
     }
@@ -9484,6 +9493,8 @@ void NC_STACK_ypaworld::HistoryAktCreate(NC_STACK_ypabact *bact)
 
 void NC_STACK_ypaworld::HistoryAktKill(NC_STACK_ypabact *bact)
 {
+    ArenaUnitKilled(bact);
+
     if ( bact->_killer )
     {
         uint8_t owners = (bact->_killer->_owner << 3) | bact->_owner;

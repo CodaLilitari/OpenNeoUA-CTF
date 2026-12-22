@@ -87,7 +87,8 @@ namespace UIWidgets {
         BTN_LANGUAGE = 1008,
         BTN_MULTIPLAYER = 1016,
         BTN_HELP = 1017,
-        BTN_SINGLE_PLAYER = 1018
+        BTN_SINGLE_PLAYER = 1018,
+        BTN_ARENA = 2240
 
     };
     enum MAIN_MENU_EVENT_IDS{
@@ -99,7 +100,8 @@ namespace UIWidgets {
         BTN_SAVE_LOAD_UP = 1001,
         BTN_LANGUAGE_UP = 1011,
         BTN_HELP_UP = 1025,
-        BTN_QUIT_UP = 1013
+        BTN_QUIT_UP = 1013,
+        BTN_ARENA_UP = 2340
     };
     enum NETWORK_MENU_WIDGET_IDS{
         TXT_MENU_TITLE = 1204,
@@ -184,6 +186,32 @@ namespace UIWidgets {
         DB_UP_NEXT        = 2106,
         // Row click events: DB_UP_LINE_BASE + k
         DB_UP_LINE_BASE   = 2110,
+    };
+
+    // The arena screen, world/arenamenu.cpp
+    enum ARENA_WIDGET_IDS {
+        ARENA_PAGE        = 2200,
+        ARENA_INFO_0      = 2201,   // to 2204
+        ARENA_BTN_MODE    = 2205,
+        ARENA_BTN_OWNER   = 2206,
+        ARENA_BTN_SKILL   = 2207,
+        ARENA_BTN_LIMIT   = 2208,
+        ARENA_BTN_PREV    = 2209,
+        ARENA_BTN_NEXT    = 2210,
+        ARENA_BTN_START   = 2211,
+        ARENA_BTN_BACK    = 2212,
+        ARENA_LINE_0      = 2220,   // to 2235
+    };
+    enum ARENA_EVENT_IDS {
+        ARENA_UP_MODE     = 2301,
+        ARENA_UP_OWNER    = 2302,
+        ARENA_UP_SKILL    = 2303,
+        ARENA_UP_LIMIT    = 2304,
+        ARENA_UP_PREV     = 2305,
+        ARENA_UP_NEXT     = 2306,
+        ARENA_UP_START    = 2307,
+        ARENA_UP_BACK     = 2308,
+        ARENA_UP_LINE_BASE = 2320,
     };
 
 }
@@ -606,6 +634,7 @@ inline uint32_t GetUpgradeLogID(uint8_t upg)
 
 
 #include "world/history.h"
+#include "world/arena.h"
 
 
 
@@ -637,7 +666,8 @@ enum
     ENVMODE_ABOUT = 8,
     ENVMODE_SELPLAYER = 9,
     ENVMODE_HELP = 10,
-    ENVMODE_DATABASE = 11
+    ENVMODE_DATABASE = 11,
+    ENVMODE_ARENA = 12
 };
 
 struct EnvAction
@@ -649,7 +679,8 @@ struct EnvAction
         ACTION_PLAY     = 2,
         ACTION_LOAD     = 3,
         ACTION_NETPLAY  = 4,
-        ACTION_REPLAY     = 5
+        ACTION_REPLAY     = 5,
+        ACTION_ARENA    = 6
     };
 
     int8_t action = ACTION_NONE;
@@ -867,6 +898,11 @@ public:
     NC_STACK_bitmap *db_entry_image = nullptr;
     bool db_entry_has_image = false;
 
+    // The arena screen, world/arenamenu.cpp
+    NC_STACK_button *arena_button = nullptr;
+    std::vector<int> arena_levels;
+    int arena_selected = 0;
+
     NC_STACK_button *network_button;
     GuiList network_listvw;
 
@@ -1037,6 +1073,11 @@ public:
     void ShowInputSettings();
     void ShowLanguageMenu();
     void yw_returnToTitle();
+    void ShowArenaMenu();
+    void CloseArenaMenu();
+    void PopulateArenaPage();
+    void ArenaMenuInput();
+    void StartArena();
     void InputPageCancel();
     void InputConfCancel();
     void sub_46A3C0();
@@ -2874,6 +2915,42 @@ public:
     bool SpawnGroundDecal(const World::TChainFXConfig &config, const ypaworld_arg136 &hit);
     void RenderGroundDecals(baseRender_msg *arg);
     void ClearGroundDecals();
+
+    // Arenas: world/arena.h. Everything here does nothing outside of an arena match.
+    struct TArenaMark
+    {
+        vec2d pos;
+        int owner;
+        uint8_t opacity;
+    };
+
+    bool ArenaPlayable(int level) const;                        // a multiplayer map for two or more
+    bool ArenaCreateLevel();                                    // for _arena.Setup
+    std::vector<MapRobo> ArenaRobos(std::vector<MapRobo> robos) const;
+    void ArenaUpdate();                                         // once per simulated frame
+    bool ArenaGroundHit(const yw_arg129 *arg, const Common::Point &sector);
+    void ArenaUnitKilled(const NC_STACK_ypabact *unit);
+    bool ArenaIsFlagHome(const Common::Point &sector, int notOwner = 0) const;
+    NC_STACK_ypabact *ArenaThiefOf(int owner);                  // who carries this faction's flag
+    bool ArenaIsThiefOf(const NC_STACK_ypabact *unit, int owner) const;
+    std::vector<TArenaMark> ArenaMarks();                       // for the map and the radar
+    void RenderArenaFlags(baseRender_msg *arg);
+    void RenderArenaHud(int top);
+    void ArenaFreeModels();
+
+    void ArenaMessage(const std::string &text);
+    void ArenaDecide(int winner);
+    void ArenaLogScores() const;
+    void ArenaFlagEvent(const World::FlagMatch::Event &event);
+    NC_STACK_ypabact *ArenaLeaderOf(NC_STACK_ypabact *unit);
+    void ArenaSendHome(NC_STACK_ypabact *carrier);
+    void ArenaCheckCarriers();
+    void ArenaRenderFlag(baseRender_msg *arg, const vec3d &pos, const vec2d &wind,
+                         float scale, int owner, bool cloth);
+    bool CreateArenaControls();
+
+    World::TArena _arena;
+    std::vector<GFX::TMesh> _arenaFlagMeshes;
     bool SpawnMinigunTracer(const vec3d &origin, const vec3d &direction,
                             float availableDistance,
                             const World::TWeaponTracerConfig &config);

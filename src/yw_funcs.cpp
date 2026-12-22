@@ -1793,7 +1793,7 @@ void NC_STACK_ypaworld::FreeBriefing()
     stru_5C91D0.Free();
 }
 
-static std::string yw_BriefingPlayAsOwnerName(int owner)
+std::string yw_BriefingPlayAsOwnerName(int owner)
 {
     switch (owner)
     {
@@ -3493,6 +3493,11 @@ void ypaworld_func158__sub3(NC_STACK_ypaworld *yw, UserData *usr)
             usr->database_button->Draw();
             usr->RenderDatabaseEntryMedia();
         }
+        break;
+
+    case ENVMODE_ARENA:
+        if ( usr->arena_button )
+            usr->arena_button->Draw();
         break;
 
     case ENVMODE_SELPLAYER:

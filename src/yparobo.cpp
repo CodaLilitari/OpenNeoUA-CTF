@@ -3491,7 +3491,9 @@ void NC_STACK_yparobo::buildConquer()
 
         loct.tgType = BACT_TGT_TYPE_CELL;
 
-        if ( _roboVehicleCell->PurposeType == cellArea::PT_POWERSTATION )
+        // Below 50 a squad does not let itself be drawn into fights on the way.
+        if ( _roboVehicleCell->PurposeType == cellArea::PT_POWERSTATION ||
+             _world->ArenaIsFlagHome(_roboVehicleCell->CellId, _owner) )
             loct.aggr = 49;
         else
             loct.aggr = 60;
@@ -3518,6 +3520,11 @@ void NC_STACK_yparobo::buildDefense()
 
     if ( yparobo_func132(&arg132) )
     {
+        // Not the leader of the squad but the one who has the flag.
+        NC_STACK_ypabact *thief = _world->ArenaThiefOf(_owner);
+        if ( thief && thief->_commandID == _roboVehicleCommandID )
+            arg132.tgt.pbact = thief;
+
         bact_arg81 arg81;
         arg81.enrg_sum = 0;
         arg81.enrg_type = 1;
@@ -4436,6 +4443,10 @@ int NC_STACK_yparobo::yparobo_func70__sub6__sub0(const Common::Point &sc)
 {
     cellArea &cell = _world->SectorAt(sc);
 
+    // Capture the Flag: nothing is built on a flag's home.
+    if ( _world->ArenaIsFlagHome(sc) )
+        return -1;
+
     if ( !cell.IsCanSee(_owner) )
         return -1;
 
@@ -4504,6 +4515,10 @@ int NC_STACK_yparobo::yparobo_func70__sub6__sub2(const Common::Point &sc)
 {
     cellArea &cell = _world->SectorAt(sc);
 
+    // Capture the Flag: nothing is built on a flag's home.
+    if ( _world->ArenaIsFlagHome(sc) )
+        return -1;
+
     if ( !cell.IsCanSee(_owner) )
         return -1;
 
@@ -4545,6 +4560,10 @@ int NC_STACK_yparobo::yparobo_func70__sub6__sub2(const Common::Point &sc)
 int NC_STACK_yparobo::yparobo_func70__sub6__sub3(const Common::Point &sc)
 {
     cellArea &cell = _world->SectorAt(sc);
+
+    // Capture the Flag: nothing is built on a flag's home.
+    if ( _world->ArenaIsFlagHome(sc) )
+        return -1;
 
     if ( !cell.IsCanSee(_owner) )
         return -1;
@@ -4610,6 +4629,11 @@ int32_t NC_STACK_yparobo::yparobo_func70__sub6__sub4(const Common::Point &sc)
         val = 1500;
     else
         val = 1000.0 / v7;
+
+    // Capture the Flag: nothing is worth more than the home of somebody else's flag,
+    // whether or not the flag is there. The nearest one comes first.
+    if ( _world->ArenaIsFlagHome(sc, _owner) )
+        return val + 10000;
 
     if ( cell.IsCanSee(_owner) )
     {
@@ -4807,6 +4831,14 @@ int NC_STACK_yparobo::yparobo_func70__sub6__sub5(int *a2, Common::Point *pCellId
     float v32 = -0.5;
 
     int v29 = 0;
+
+    // Capture the Flag: the thief of its own flag before everybody else.
+    if ( NC_STACK_ypabact *thief = _world->ArenaThiefOf(_owner) )
+    {
+        *a2 = thief->_commandID;
+        *pCellId = thief->_cellId;
+        return 1000;
+    }
 
     if (_kidRef)
     {

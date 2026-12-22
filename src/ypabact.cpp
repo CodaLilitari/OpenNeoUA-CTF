@@ -18728,6 +18728,11 @@ bool NC_STACK_ypabact::GetFightMotivation(float *arg)
     if ( arg )
         *arg = v11;
 
+    // Capture the Flag: the AI's squads do not go home for repairs.
+    if ( _world->_arena.IsCTF() && _host_station &&
+         (_host_station != _world->_userRobo || _world->IsSpectatorControlled()) )
+        return true;
+
     if ( (_status_flg & BACT_STFLAG_ESCAPE) && v11 > 0.5 )
     {
         return true;
@@ -19186,7 +19191,7 @@ size_t NC_STACK_ypabact::TargetAssess(bact_arg110 *arg)
 
             float enemyDistance = (enemy->_position.XZ() - _position.XZ()).length();
 
-            if ( !enemy->_pSector->IsCanSee(_owner) )
+            if ( !enemy->_pSector->IsCanSee(_owner) && !_world->ArenaIsThiefOf(enemy, _owner) )
                 return TA_CANCEL;
 
             if ( _aggr >= 100 )
