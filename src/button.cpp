@@ -54,8 +54,12 @@ size_t NC_STACK_button::Init(IDVList &stak)
 
     if ( w > 0 && h > 0 )
     {
-        screen_width = GFX::Engine.GetScreenW();
-        screen_height = GFX::Engine.GetScreenH();
+        // Buttons are drawn into the virtual interface. Its size is that of the screen
+        // only up to 480 lines, and the menu can end up in another mode than 640x480: on
+        // a display that does not offer that one.
+        const Common::Point size = GFX::Engine.GetVirtualUIResolution();
+        screen_width = size.x;
+        screen_height = size.y;
     }
     else
     {
