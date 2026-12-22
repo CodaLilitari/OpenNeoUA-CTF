@@ -10,9 +10,10 @@ Written on 22 December 2026 by Red (Claude). The feature itself is described in
   and there is a menu, a flag model, marks on the map and the radar, and scores.
 - **Two older faults fixed**: eleven multiplayer maps wrote over memory while loading, and
   the menu crashed on a display without a 640x480 mode
-  ([details](psx-ctf.md#two-older-faults-that-turned-up)). Upstream still has both as of its
-  commit `d101079` of 20 December: `robo_gun_*` in `Data/src/world/parsers_vehicle.cpp` and
-  `GetScreenW` in `Data/src/gui/button.cpp`. Nobody has told them yet.
+  ([details](psx-ctf.md#two-older-faults-that-turned-up)). Upstream fixed the first one and
+  the crash of the title menu itself, in `5ce4460` of 24 October. What was left there: its
+  other menus have no buttons in a mode taller than 480 lines. The fix is offered to it as
+  [pull request 1](https://github.com/TeuZzZ-17/OpenNeoUA/pull/1).
 - **The prototype research** is in
   [OpenUrbanAssaultPSX](https://github.com/CodaLilitari/OpenUrbanAssaultPSX).
 
@@ -49,6 +50,24 @@ The September build used WSL. The same works on Ubuntu 24.04 with
 
 Wine 11 from WineHQ runs the result. Ubuntu's own Wine 9 stopped with a memory error of
 its own before it had started anything.
+
+## Building the current upstream on Linux
+
+Done for the pull request, at `d101079`, on Ubuntu 24.04 with Clang 18:
+
+- SDL 3.4.22, SDL_image 3.4.10 and SDL_ttf 3.2.2 built from their sources. Ubuntu 24.04 has
+  none of them. `libshaderc-dev` comes from Ubuntu.
+- It does not compile or start there as it is. `SDL3/SDL_Mutex.h` has to be `SDL_mutex.h` in
+  two headers, and the check for `OpenNeoUA.ini` in `main.cpp` opens a path with a backslash.
+- `mesa-vulkan-drivers` has a Vulkan driver that needs no graphics card (`lvp_icd.json`),
+  and Xvfb is enough of a screen.
+- The Debug configuration has the address checker built in. It reports a crash on every
+  exit: `GFXEngine` closes its fonts after SDL_ttf is gone. The Windows build does the same.
+- The game folder is the repository's `Data` with the contents of the game's own `DATA` and
+  its `LEVELS`, `LOCALE`, `ENV`, `SAVE` and `NUCLEUS.INI` merged into it.
+
+The Windows build works as described above, with the MSYS2 packages of SDL3, SDL3_image,
+SDL3_ttf, shaderc, glslang and spirv-tools added and libstdc++ linked in statically.
 
 ## Trying things without playing
 
