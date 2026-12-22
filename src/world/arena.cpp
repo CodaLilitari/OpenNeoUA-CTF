@@ -47,6 +47,26 @@ const TArenaSkill ArenaSkills[World::TArenaSetup::SKILL_COUNT] =
     {98, 98, 92, 88, 95, 40, 65, 20,  5000,  90000},
 };
 
+// The Host Station of a faction. The network game chooses it like this and ignores what
+// the map says, so nobody ever noticed that a few maps say something else: The Race, for
+// one, gives everybody the Resistance's. The prototype's own copy of that map is right.
+int ArenaHostStation(const MapRobo &robo)
+{
+    switch ( robo.Owner )
+    {
+    case World::OWNER_RESIST:
+        return 56;
+    case World::OWNER_GHOR:
+        return 57;
+    case World::OWNER_MYKO:
+        return 58;
+    case World::OWNER_TAER:
+        return 60;
+    default:
+        return robo.VhclID;
+    }
+}
+
 bool ArenaAlive(const NC_STACK_ypabact *unit)
 {
     return unit && unit->_status != BACT_STATUS_DEAD && unit->_status != BACT_STATUS_CREATE &&
@@ -105,6 +125,8 @@ std::vector<MapRobo> NC_STACK_ypaworld::ArenaRobos(std::vector<MapRobo> robos) c
     // The player's Host Station gets them too, for Spectator Mode.
     for (MapRobo &robo : robos)
     {
+        robo.VhclID = ArenaHostStation(robo);
+
         robo.ConBudget = ai.Conquer;
         robo.DefBudget = ai.Defend;
         robo.RecBudget = ai.Recon;
@@ -169,8 +191,8 @@ bool NC_STACK_ypaworld::ArenaCreateLevel()
         _arena.FlagPos[owner] = center + side * 150.0;
         _arena.FlagWind[owner] = vec2d(side.y, -side.x) * std::sqrt(0.5);
 
-        ypa_log_out("Arena: owner %d, Host Station and flag home at sector %d %d\n",
-                    owner, unit->_cellId.x, unit->_cellId.y);
+        ypa_log_out("Arena: owner %d, Host Station %d, flag home at sector %d %d\n",
+                    owner, unit->_vehicleID, unit->_cellId.x, unit->_cellId.y);
     }
 
     _lvlPrimevalTypeMap = _lvlTypeMap;
@@ -377,9 +399,10 @@ void NC_STACK_ypaworld::ArenaUnitKilled(const NC_STACK_ypabact *unit)
     if ( !_arena.Running || _arena.Decided() || !unit->_killer || unit->_bact_type == BACT_TYPES_MISSLE )
         return;
 
-    // A Host Station takes its units with it. Only the Host Station counts.
+    // A Host Station takes its units with it. Only the Host Station counts. It is still
+    // called alive while they die, but it has no energy left.
     if ( unit->_bact_type != BACT_TYPES_ROBO && unit->_host_station &&
-         (unit->_host_station->_status_flg & BACT_STFLAG_DEATH1) )
+         (!ArenaAlive(unit->_host_station) || unit->_host_station->_energy <= 0) )
         return;
 
     const int by = unit->_killer->_owner;
