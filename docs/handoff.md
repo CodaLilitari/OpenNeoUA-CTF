@@ -12,8 +12,13 @@ Written on 22 December 2026 by Red (Claude). The feature itself is described in
   the menu crashed on a display without a 640x480 mode
   ([details](psx-ctf.md#two-older-faults-that-turned-up)). Upstream fixed the first one and
   the crash of the title menu itself, in `5ce4460` of 24 October. What was left there: its
-  other menus have no buttons in a mode taller than 480 lines. The fix is offered to it as
-  [pull request 1](https://github.com/TeuZzZ-17/OpenNeoUA/pull/1).
+  other menus have no buttons in a mode taller than 480 lines.
+- **Three fixes offered upstream** on 22 December, each on a branch of its own in this
+  repository: those buttons ([1](https://github.com/TeuZzZ-17/OpenNeoUA/pull/1),
+  `menu-buttons-canvas`), the Linux build
+  ([2](https://github.com/TeuZzZ-17/OpenNeoUA/pull/2), `linux-build`) and a crash on every
+  exit ([3](https://github.com/TeuZzZ-17/OpenNeoUA/pull/3), `shutdown-order`). Keep the
+  branches until they are merged or closed.
 - **The prototype research** is in
   [OpenUrbanAssaultPSX](https://github.com/CodaLilitari/OpenUrbanAssaultPSX).
 
@@ -53,16 +58,18 @@ its own before it had started anything.
 
 ## Building the current upstream on Linux
 
-Done for the pull request, at `d101079`, on Ubuntu 24.04 with Clang 18:
+Done for the pull requests, at `d101079`, on Ubuntu 24.04 with GCC 13 and Clang 18:
 
 - SDL 3.4.22, SDL_image 3.4.10 and SDL_ttf 3.2.2 built from their sources. Ubuntu 24.04 has
   none of them. `libshaderc-dev` comes from Ubuntu.
 - It does not compile or start there as it is. `SDL3/SDL_Mutex.h` has to be `SDL_mutex.h` in
   two headers, and the check for `OpenNeoUA.ini` in `main.cpp` opens a path with a backslash.
+  Branch `linux-build` has both changes. With them the steps of its README work.
 - `mesa-vulkan-drivers` has a Vulkan driver that needs no graphics card (`lvp_icd.json`),
   and Xvfb is enough of a screen.
 - The Debug configuration has the address checker built in. It reports a crash on every
   exit: `GFXEngine` closes its fonts after SDL_ttf is gone. The Windows build does the same.
+  Branch `shutdown-order` has the fix.
 - The game folder is the repository's `Data` with the contents of the game's own `DATA` and
   its `LEVELS`, `LOCALE`, `ENV`, `SAVE` and `NUCLEUS.INI` merged into it.
 
