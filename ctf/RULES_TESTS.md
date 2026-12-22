@@ -1,5 +1,8 @@
 # Experimental CTF rules: tests and integration limits
 
+> This is about the independent module `src/world/ctf_rules.*`. The game's own mode uses
+> `src/world/flagmatch.*`: [how that was checked](../docs/psx-ctf.md#how-it-was-checked).
+
 Verified locally on 2026-09-08 against branch `ctf`, with baseline HEAD
 `e9a3c7880f7a3a3689ab4fcfbb9a6b39b6a18014` and the uncommitted candidate files
 listed below. This receipt covers the standalone C++14 rules module and codec.

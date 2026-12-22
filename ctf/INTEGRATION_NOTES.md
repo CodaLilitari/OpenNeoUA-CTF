@@ -1,5 +1,9 @@
 # Integration notes for the pinned OpenNeoUA source
 
+> **December 2026:** the game has a Capture the Flag mode against the AI now, built
+> differently from what is proposed here ([docs/psx-ctf.md](../docs/psx-ctf.md)). The
+> sections about the network are still the plan for a match between people.
+
 Inspected source: `e9a3c7880f7a3a3689ab4fcfbb9a6b39b6a18014`.
 References below identify existing engine code. Proposed adapters are not yet
 implemented. Read `README.md` and `RULES_TESTS.md` for the candidate module's

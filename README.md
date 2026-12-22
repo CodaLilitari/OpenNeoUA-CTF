@@ -1,9 +1,9 @@
 # OpenNeoUA-CTF
 
-An experimental Capture the Flag fork of the **full OpenNeoUA game engine**,
-with documentation of the preserved Urban Assault PlayStation prototypes.
-OpenNeoUA already supports Windows x64; this fork develops an additional game
-mode on that engine.
+A fork of the **full OpenNeoUA game engine** for *Urban Assault* with **Capture the Flag**,
+the mode of the cancelled PlayStation version, playable against the AI. It also documents
+the preserved PlayStation prototypes. OpenNeoUA already supports Windows x64; this fork
+adds game modes to that engine.
 
 ## Upstream credit and current GitHub fork
 
@@ -29,22 +29,31 @@ contributors.
 
 ## Development status
 
-**Status: CTF research and an independent rules module are available. Playable
-CTF is not yet integrated.** The module compiles with the full engine and its
-standalone tests pass, but game entry, flag presentation, HUD, networking and
-save/replay integration remain outstanding. The rebuilt baseline also has an
-unresolved first-menu crash in the isolated Wine test; native Windows gameplay
-has not been verified for this rebuilt candidate.
+**Status, 22 December 2026: playable against the AI.** The new **Arena** entry on the title
+screen offers Capture the Flag by the prototype's rules, and Deathmatch, on the
+prototype's sixteen arenas and all other multiplayer maps. The AI steals flags, brings
+them home and hunts whoever has its own.
+
+- [Rules, differences from the prototype, code and tests](docs/psx-ctf.md)
+- [Where the work stands and what comes next](docs/handoff.md)
+- [OpenUrbanAssaultPSX](https://github.com/CodaLilitari/OpenUrbanAssaultPSX): the research
+  into the prototype that this is built on
+
+Not there yet: Capture the Flag between people over the network, saving a game in an
+arena, and a test on a real Windows PC. The Windows build has only run under Wine.
+
+Earlier work in this fork, from September 2026:
 
 - [PlayStation prototype documentation and research index](docs/psx-prototypes/README.md)
 - [Prototype article](docs/psx-prototypes/article.md) and
   [reproducible evidence](docs/psx-prototypes/PUBLIC_EVIDENCE.md)
-- [CTF development notes](ctf/README.md), [test results](ctf/RULES_TESTS.md) and
-  [engine integration plan](ctf/INTEGRATION_NOTES.md)
+- [An independent CTF rules module](ctf/README.md) with a network snapshot format, its
+  [test results](ctf/RULES_TESTS.md) and an
+  [engine integration plan](ctf/INTEGRATION_NOTES.md). The game does not use this module.
 
-The `ctf` branch starts at retained source revision
-`e9a3c7880f7a3a3689ab4fcfbb9a6b39b6a18014`. Later upstream changes have not been
-merged into this branch. The original experimental rules were added in
+This fork starts at the upstream revision `e9a3c7880f7a3a3689ab4fcfbb9a6b39b6a18014`
+of September 2026. Upstream has changed a great deal since, and none of that is merged
+here. The original experimental rules were added in
 `55153f8652037cba2849ef649e589516b6c9e41f`; their configurable defaults do not
 claim to reproduce the historical PSX rules.
 
@@ -112,12 +121,11 @@ build/OpenNeoUA.exe
 12. Obtain an original copy of Urban Assault:
 Use a clean, unmodified installation of the original game.
 
-13. Copy the following into your Urban Assault installation folder:
-    
-OpenNeoUA.exe,
-res,
-fonts,
-locale/language.lng
+13. Copy the following into your Urban Assault installation folder and let Windows merge
+the folders:
+
+- OpenNeoUA.exe and the folder Locale, next to the game's DATA folder
+- 3ds, Database, Filters, Interface, Res, Scripts, Sounds and Wireless, into DATA
 
 15. If OpenNeoUA.exe reports missing DLL files at startup:
 Copy the required DLLs from:

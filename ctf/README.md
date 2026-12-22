@@ -1,17 +1,18 @@
-# OpenNeoUA CTF development
+# The independent CTF rules module
 
-This branch starts from the retained OpenNeoUA source download at
-`e9a3c7880f7a3a3689ab4fcfbb9a6b39b6a18014`. It is a full game engine branch.
-The x64 engine already existed upstream; this work is an additional game mode.
+**This is not the Capture the Flag mode of the game.** That one follows the PlayStation
+prototype's rules and is described in [docs/psx-ctf.md](../docs/psx-ctf.md). It uses
+`src/world/flagmatch.*` and the arena files next to it.
 
-## Current capability
+This page is about the module that came first, in September 2026, before the prototype's
+rules were known. It has rules of its own and a snapshot format for the network. The
+engine compiles it and nothing calls it. The parts about the network are still the plan
+for a match between people.
 
-The original engine is buildable for Windows x64. The new independent CTF rules
-module is compiled with the engine and has standalone tests. It is **not yet
-connected to gameplay**: this branch does not yet expose a playable CTF mode,
-objective HUD, map definition, authoritative network session, save or replay.
-The retained May 2026 binary is a comparison build, not a proven binary of this
-source revision.
+This work started from the retained OpenNeoUA source download at
+`e9a3c7880f7a3a3689ab4fcfbb9a6b39b6a18014`.
+
+## What the module is
 
 `src/world/ctf_rules.h` and `.cpp` contain original experimental rules and a
 versioned snapshot codec. They contain no recovered PSX code or game assets.
@@ -53,35 +54,23 @@ does not authenticate a peer. The engine must authenticate the session authority
 check actual sender identity, negotiate support and send authoritative snapshots.
 The existence of this codec does not establish multiplayer support.
 
-## Historical evidence affecting design
+## What became of the open questions
 
-The local May 14, 1999 PSX experiment selected Capture the Flag, reached its
-arena setup, and loaded cockpit gameplay with faction scores. Its persistent
-mode byte differs from both Deathmatch and Campaign. Compiled PSX code contains
-a mode-specific objective/scoring path. A complete naturally played pickup,
-drop, return, capture and victory cycle has not yet been demonstrated.
+When this page was first written, on 8 September 2026, nobody had seen a flag change hands
+in the prototype. Coda saw one taken and lost four days later, and since December the whole
+cycle is known. The rules differ from this module's in every point that matters: there is no base, only the sector the Host Station is in; a flag is
+taken with a shot; it never lies on the ground; and the scorer's own flag may be away.
+[OpenUrbanAssaultPSX](https://github.com/CodaLilitari/OpenUrbanAssaultPSX) has the
+evidence.
 
-These findings justify continuing PSX gameplay and compiled-code analysis.
-They do not establish that a public PSX source release exists or that the new
-module reproduces historical behavior. The repository's
-[prototype documentation](../docs/psx-prototypes/README.md) includes the article,
-reproducible evidence, build metadata and three selected emulator captures.
-Raw discs, overlays, RAM and the remaining runtime artifacts stay in the separate
-local research corpus.
+## For a match over the network
 
-## Integration acceptance
+The arena mode covers the map data, the menu, the vehicles, the Host Stations, the scores
+and the regression of the ordinary game. What this list asked for and is still open:
 
-Before describing a build as playable CTF, connect and verify all of:
+1. Two peers with one authority, compatibility checks, recovery of the objective state
+   from snapshots, disconnects and a clean restart.
+2. Saving and loading, which an arena does not offer, and replays, which record the units
+   but no flags.
 
-1. Authored arena metadata and a normal native game-entry path.
-2. Complete live vehicle enumeration, contact/height rules, death/removal and
-   possession changes, with flag and base presentation.
-3. Host Station behavior and CTF victory distinct from existing elimination.
-4. Authoritative two-peer networking, compatibility checks, objective snapshot
-   recovery, disconnect handling and clean restart.
-5. Explicitly supported or visibly unavailable save/load and replay behavior.
-6. A complete capture/return/score-limit match and ordinary-game regression.
-
-Objective-aware bots, additional teams and historical rule fidelity need their
-own demonstrated acceptance. Build success and pure-module tests alone do not
-meet these gates.
+`World::FlagMatch::GetState` holds everything a snapshot has to carry.

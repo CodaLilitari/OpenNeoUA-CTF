@@ -13,6 +13,12 @@ boundary between observed behaviour and compiled-code interpretation. The
 [build inventory](PSX_BUILD_FAMILY.csv) has 44 physical disc-image records,
 16 catalogue dates and 13 distinct logical program/data groups.
 
+> **December 2026:** most of what this edition leaves open is answered. All thirteen
+> builds were decompiled and two of them run natively. The rules of Capture the Flag, the
+> build in which the mode became playable and the origin of its arenas are in
+> [OpenUrbanAssaultPSX](https://github.com/CodaLilitari/OpenUrbanAssaultPSX), and in short
+> in [docs/psx-ctf.md](../psx-ctf.md). The September text below is unchanged.
+
 ## Historical findings and the current engine work
 
 The May 14, 1999 prototype reaches CTF gameplay, initializes objective state
