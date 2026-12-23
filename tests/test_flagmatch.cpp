@@ -1,4 +1,4 @@
-// The PlayStation prototype's Capture the Flag rules (src/world/flagmatch.h). The
+// The PlayStation prototype's Capture the Flag rules (world/flagmatch.h). The
 // numbers in the first test are the ones recorded from the prototype itself, on its
 // first arena: docs/psx-ctf.md.
 #include "../Data/src/world/flagmatch.h"

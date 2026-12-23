@@ -13,9 +13,9 @@ import re
 import subprocess
 import tarfile
 
-ROOT_FILES = ('.gitignore', 'License.txt', 'README.md', 'VERSION',
+ROOT_FILES = ('.gitignore', '.gitattributes', 'License.txt', 'README.md', 'VERSION',
               'OpenNeoUA_Parameter_Guide_EN.md', 'OpenNeoUA_Tools.bat')
-ROOT_DIRS = ('.github', 'Data', 'OpenNeoUAStudio', 'docs', 'tests', 'tools')
+ROOT_DIRS = ('.github', 'Data', 'OpenNeoUAStudio', 'ctf', 'docs', 'tests', 'tools')
 GENERATED_DIRS = ('__pycache__', '.venv')   # never part of a package
 RETAIL_SCRIPT = 'data/scripts/startup.scr'  # tells a merged game folder from a clean checkout
 ENGINE, LAUNCHER = 'bin/OpenNeoUA_Engine', 'OpenNeoUA'

@@ -345,7 +345,7 @@ bool LeaveMenu()
 // -arena LEVEL [ctf|dm] [easy|normal|hard] goes straight to an arena.
 // -simulate MINUTES then plays that much of it without drawing it, as fast as the
 // computer can, and quits. With game.spectator_mode the AI plays for everybody. The
-// log tells what happened: docs/psx-ctf.md.
+// log tells what happened.
 bool startArena = false;
 int32_t simulateTime = 0;
 

@@ -228,9 +228,11 @@
 # ============================================================
 
 !/docs/
+!/ctf/
 !/tests/
 !/tools/
 !/.github/
+!/.gitattributes
 __pycache__/
 *.py[cod]
 

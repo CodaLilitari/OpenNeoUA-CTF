@@ -3,8 +3,9 @@
 
 // Capture the Flag by the rules of the cancelled PlayStation version of Urban
 // Assault: the build of 14 May 1999, unchanged in the last one of 15 June 1999.
-// Written from the behaviour described in docs/psx-ctf.md, not from the
-// prototype's code. No engine types, so tests/test_flagmatch.cpp can run it alone.
+// Written from its behaviour, not from its code; what was seen, and in which build, is
+// in https://github.com/CodaLilitari/OpenUrbanAssaultPSX.
+// No engine types, so the test can run it alone.
 //
 //   - Every faction has one flag. Its home is the sector its Host Station starts in.
 //   - A flag is taken with a shot: when one hits the ground of a flag's home sector,

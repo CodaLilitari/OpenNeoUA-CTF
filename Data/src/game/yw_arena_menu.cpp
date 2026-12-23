@@ -19,7 +19,7 @@ namespace
 constexpr int ARENA_LINES = 16;
 
 // The sixteen arenas of the prototype, in its order. All are multiplayer maps of the PC
-// game (docs/psx-ctf.md); the other multiplayer maps follow them on the next pages.
+// game; the other multiplayer maps follow them on the next pages.
 const int PrototypeArenas[] =
 {
     101, 102, 106, 108, 100, 110, 113, 117, 123, 132, 140, 143, 145, 147, 87, 89

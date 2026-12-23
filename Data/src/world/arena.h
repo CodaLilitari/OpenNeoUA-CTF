@@ -2,11 +2,12 @@
 #define OPENNEOUA_WORLD_ARENA_H
 
 // Arenas: the player against AI factions on the multiplayer maps, in Capture the Flag
-// or Deathmatch, as in the cancelled PlayStation version of the game. What that version
-// does, and where this one differs, is in docs/psx-ctf.md.
+// or Deathmatch, as in the cancelled PlayStation version of the game
+// (https://github.com/CodaLilitari/OpenUrbanAssaultPSX).
 //
 // The engine side is game/yw_arena.cpp, what the player sees game/yw_arena_draw.cpp,
-// the menu game/yw_arena_menu.cpp, the flag rules world/flagmatch.cpp. Nothing here has any effect while TArena::Running is false.
+// the menu game/yw_arena_menu.cpp, the flag rules world/flagmatch.cpp. Nothing here has
+// any effect while TArena::Running is false.
 
 #include <array>
 #include <cstdint>

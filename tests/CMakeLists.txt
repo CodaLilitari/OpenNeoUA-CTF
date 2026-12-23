@@ -101,6 +101,8 @@ add_executable(test_speech_factions test_speech_factions.cpp ${ENGINE}/world/spe
 add_test(NAME speech_factions COMMAND test_speech_factions)
 add_executable(test_flagmatch test_flagmatch.cpp ${ENGINE}/world/flagmatch.cpp)
 add_test(NAME flagmatch COMMAND test_flagmatch)
+add_executable(test_ctf_rules test_ctf_rules.cpp ${ENGINE}/world/ctf_rules.cpp)
+add_test(NAME ctf_rules COMMAND test_ctf_rules)
 add_executable(test_net_connfail test_net_connfail.cpp)
 add_test(NAME net_connfail COMMAND test_net_connfail)
 

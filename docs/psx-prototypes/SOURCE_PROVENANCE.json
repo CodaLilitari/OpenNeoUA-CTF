@@ -1,0 +1,53 @@
+{
+  "edition": "OpenNeoUA-CTF repository documentation",
+  "research_date": "2026-09-08",
+  "original_package": {
+    "filename": "Urban-Assault-PSX-Documentation-2026-09-08.zip",
+    "sha256": "19265f90fa710327d3efd4d4392b652ede4cef7203a159fb2e5e7255efce3e78",
+    "source_file_count": 9,
+    "source_files_sha256": {
+      "article.md": "3eb1f21e8e8a37c82747f56994b04689ed9bb4876a6f56676d3995052c01a400",
+      "EVIDENCE_SHA256SUMS.txt": "7fb282409f0b529bb13b0a49966788ce1b841ad36e474d7a30d15289e2a7c1af",
+      "frame_4950.png": "8ff8f8ec08fa08d39041fc4a371090c0c96420322face225c42f0b95a7e35a10",
+      "frame_5250.png": "0c6c08987f13c7422d71a3ad773b6b89e45604572480833a4c1ac6b5469c7833",
+      "frame_8000.png": "6e1355c9a86c124c3b673bef35e338f7f7addde796493e9e6fa4f0a3fa981508",
+      "PSX_BUILD_FAMILY.csv": "a867236c31a05e2cb5b3393fb72012cf230fafccfed1fd591d574f8c8c72b84e",
+      "PUBLIC_EVIDENCE.md": "185b71869574d504a4efa5f551be747b19b2332b6bd518c43635875388ce48fe",
+      "README.md": "475bc95c99a484a027f62957f149fd44bc3093ea15e1cb1a383748e43b32ba3f",
+      "SHA256SUMS.txt": "8b0bbbfe721bc4b0ce65dc24b4b5c198e6a323c936165e86418c6b5ba337dac6"
+    },
+    "verification": "All eight entries of the original SHA256SUMS.txt matched before copying the six research payloads."
+  },
+  "preserved_payloads": {
+    "article.md": "3eb1f21e8e8a37c82747f56994b04689ed9bb4876a6f56676d3995052c01a400",
+    "PSX_BUILD_FAMILY.csv": "a867236c31a05e2cb5b3393fb72012cf230fafccfed1fd591d574f8c8c72b84e",
+    "frame_4950.png": "8ff8f8ec08fa08d39041fc4a371090c0c96420322face225c42f0b95a7e35a10",
+    "frame_5250.png": "0c6c08987f13c7422d71a3ad773b6b89e45604572480833a4c1ac6b5469c7833",
+    "frame_8000.png": "6e1355c9a86c124c3b673bef35e338f7f7addde796493e9e6fa4f0a3fa981508"
+  },
+  "adaptations": [
+    {
+      "file": "PUBLIC_EVIDENCE.md",
+      "change": "Replaced prepared/wiki-publication wording in the introduction and citation/scope section with repository primary-research attribution and commit-permalink guidance. Research sections E1 through E7 remain unchanged."
+    },
+    {
+      "file": "README.md",
+      "change": "Authored a repository index, community-source table, historical versus modern CTF explanation, verification guidance and citation instructions."
+    },
+    {
+      "file": "SOURCE_PROVENANCE.json",
+      "change": "Added this record of source hashes and repository transformations."
+    },
+    {
+      "file": "verify.py",
+      "change": "Added a standard-library verifier for exact set, hashes, preserved payloads, links, PNG dimensions and inventory counts."
+    },
+    {
+      "file": "SHA256SUMS.txt",
+      "change": "Regenerated for the repository documentation file set; the original package manifest hashes remain recorded above."
+    }
+  ],
+  "historical_rules_scope": "Natural flag pickup, capture, score increment and victory were not observed. The modern candidate rules are not claimed as a complete historical PSX reconstruction.",
+  "media_scope": "Exactly three selected prototype framebuffer PNGs, identified and captioned in PUBLIC_EVIDENCE.md. No open licence for the underlying game artwork is asserted.",
+  "publication_scope": "This edition is prepared for the GitHub source derivative. Its local presence does not establish a published revision, and it does not claim Metropolis Dawn wiki publication."
+}
