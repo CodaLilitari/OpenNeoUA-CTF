@@ -3,7 +3,6 @@
 #include <queue>
 #include "game/ypabact_internal.h"
 #include "game/ypabact_ai_parts.h"
-#include "world/fight_motivation.h"
 
 void NC_STACK_ypabact::FightWithBact(bact_arg75 *arg)
 {
@@ -1050,34 +1049,47 @@ void NC_STACK_ypabact::sub_4843BC(NC_STACK_ypabact *bact2, int a3)
 
 bool NC_STACK_ypabact::GetFightMotivation(float *arg)
 {
-    int energy = 0;
-    int energyMax = 0;
-
-    // Sum the living squad's current (1) and maximum (4) energy only for the
-    // aggression levels that consult it.
-    if ( World::FightMotivationUsesEnergy(_aggr) )
-    {
-        bact_arg81 arg81;
-        arg81.enrg_sum = 0;
-        arg81.enrg_type = 1;
-
-        GetSummary(&arg81);
-
-        energy = arg81.enrg_sum;
-
-        arg81.enrg_sum = 0;
-        arg81.enrg_type = 4;
-
-        GetSummary(&arg81);
-
-        energyMax = arg81.enrg_sum;
-    }
-
-    if ( World::SquadFightMotivation(_aggr, (_status_flg & BACT_STFLAG_ESCAPE) != 0,
-                                     energy, energyMax, arg) )
+    if ( _aggr == 100 )
         return true;
 
+    if ( _aggr == 0 )
+        return false;
+
     // Capture the Flag: the AI's squads do not go home for repairs.
-    return World::FightMotivationUsesEnergy(_aggr) && _world->_arena.IsCTF() && _host_station &&
-           (_host_station != _world->_userRobo || _world->IsSpectatorControlled());
+    if ( _world->_arena.IsCTF() && _host_station &&
+         (_host_station != _world->_userRobo || _world->IsSpectatorControlled()) )
+    {
+        if ( arg )
+            *arg = 1.0;
+
+        return true;
+    }
+
+    bact_arg81 arg81;
+    arg81.enrg_sum = 0;
+    arg81.enrg_type = 1;
+
+    GetSummary(&arg81);
+
+    float v11 = arg81.enrg_sum;
+
+    arg81.enrg_sum = 0;
+    arg81.enrg_type = 4;
+
+    GetSummary(&arg81);
+
+    if (arg81.enrg_sum == 0) // Possible devision by zero
+        arg81.enrg_sum = 1;
+
+    v11 = v11 / (float)arg81.enrg_sum;
+
+    if ( arg )
+        *arg = v11;
+
+    // A squad that has fled comes back with half of its energy, not as soon as
+    // it has more than the fifth it fled with.
+    if ( _status_flg & BACT_STFLAG_ESCAPE )
+        return v11 > 0.5;
+
+    return v11 > 0.2;
 }

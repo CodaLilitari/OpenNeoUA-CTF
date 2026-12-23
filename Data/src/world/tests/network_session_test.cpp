@@ -42,7 +42,7 @@ static int Join(ZNDClient &client, const char *name, const IPaddress &address)
     return result;
 }
 
-static size_t Players(ZNDNet::ZNDNet &node)
+static size_t Players(::ZNDNet::ZNDNet &node)
 {
     UserInfoVect users;
     return node.GetUsers(users) ? users.size() : 0;
@@ -85,7 +85,7 @@ int main()
         std::vector<uint8_t> sent(5000);
         for (size_t i = 0; i < sent.size(); ++i) sent[i] = uint8_t(i * 7);
         a.BroadcastData(sent.data(), sent.size(), PKT_FLAG_GARANT);
-        const auto received = [&](ZNDNet::ZNDNet &node)
+        const auto received = [&](::ZNDNet::ZNDNet &node)
         {
             while (Event *event = node.Events_Pop())
             {
