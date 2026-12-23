@@ -14,8 +14,12 @@ in the [README](../README.md), what was tested in [Tests](validation-status.md).
   `Data/OpenNeoUA.ini`. They are on by default.
 - **New bots.** `-bot Ghorkov:hard -join ADDRESS` is all it takes: a bot finds its way through
   the lobby itself, plays in a small minimized window, and leaves when the match is over. Its
-  Host Station plays three times as well as before ([how, and the numbers](bots-and-forks.md)).
-  The earlier bot, which planned with the what-if model, is gone.
+  Host Station follows rules that won when the computer played both sides
+  ([which, and the numbers](bots-and-forks.md)). The earlier bot, which planned with the
+  what-if model, was behind it on every map we tried and is gone.
+- **Two faults of network games.** A frame longer than a quarter of a second no longer throws
+  units out of the world, which ended the game, and the clocks of all players run at the same
+  speed now. The first is offered upstream too, the second only described there.
 - **Building and packaging** follow the new layout, on Linux ([how](linux-build.md)) and on
   Windows ([how](windows-build.md)).
 
@@ -68,21 +72,24 @@ Among themselves the branches do not conflict.
 1. **Play it.** Everything so far is the AI against itself and test matches on one computer.
    The strengths of the opponents are the table `ArenaSkills` in
    `Data/src/game/yw_arena.cpp`, those of the bots `BotSkills` in `Data/src/game/yw_bot.cpp`.
-   The arenas still have the AI of the campaign; `_roboSkilled` gives their stations what the
-   bots know, but then they need less energy at the start than now. Two rules of the prototype may turn out to be no fun and are
-   easy to change: a flag that can be shot at from inside one's own Host Station's sector,
-   and the easy flag of a faction that is out ([both](psx-ctf.md#what-is-different-here)).
+   Two rules of the prototype may turn out to be no fun and are easy to change: a flag that
+   can be shot at from inside one's own Host Station's sector, and the easy flag of a faction
+   that is out ([both](psx-ctf.md#what-is-different-here)).
 2. **A real Windows PC**, and a network game between two houses.
-3. **Capture the Flag between people.** One machine has to decide. `World::FlagMatch` holds
+3. **The bots.** `normal` is almost as strong as `hard` (46 to 54 % one against one) and
+   should be slower. A button in the lobby that starts a bot on this computer is missing. The
+   arenas still have the AI of the campaign; `_roboSkilled` gives their stations what the bots
+   know, but then they need less energy at the start than now.
+4. **Capture the Flag between people.** One machine has to decide. `World::FlagMatch` holds
    the whole state of a match, and
    [the network notes](../ctf/INTEGRATION_NOTES.md#network-adapter-remains-required) list what
    the messages must guard against.
-4. **Saving in an arena**: the flags, the scores and the setup belong in the save file, and
+5. **Saving in an arena**: the flags, the scores and the setup belong in the save file, and
    the carriers have to be found again after loading.
-5. **Changing the map in the lobby.** The host's button for it has been switched off since
+6. **Changing the map in the lobby.** The host's button for it has been switched off since
    the first multiplayer version of 2020 (`v410.butID = 1205` in `yw_shell_input.cpp`). The
    messages for it exist. Nobody has tried it here.
-6. **Coming back into a match** after a lost connection. The network library can do it, the
+7. **Coming back into a match** after a lost connection. The network library can do it, the
    game cannot ([review](rejoin-design-review.md)).
 
 ## Tests

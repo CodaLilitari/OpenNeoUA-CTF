@@ -3,6 +3,54 @@
 What was tested, how, and what was not. The newest entry comes first. Older entries describe
 the state of their time: file names and hashes in them belong to the old folder layout.
 
+## The new bots, and two faults of network games (23 December 2026, Red)
+
+On the same Linux computer. The numbers behind the rules of the bots are in
+[bots-and-forks.md](bots-and-forks.md#how-the-rules-were-found).
+
+**Automatic tests.** The 32 C++ tests and the seven Python test files in `tests/` pass, and so
+do `bot_test`, `network_rules_test` and `network_session_test` of `Data/src/world/tests`.
+
+**A long frame.** Four players on Templar Knights, a person who does nothing and three bots,
+all with two frames a second. Before: the game of the Taerkasten bot ended after three minutes,
+because a zeppelin got infinitely fast. Now: 25 minutes, no broken position. Then a test build
+broke a position, a speed or a missile every ten seconds in every copy, 139 of them. Before:
+the first one ended the host's game. Now: eight minutes, and all four copies had the same units.
+
+**The clock.** A player with 240 frames a second and bots with 30, in one match. Before: the
+player's clock ran 23 % fast and those of the bots 3 %; after eight minutes they were a minute
+and a half apart. Now: all within 0.3 % of real time.
+
+**Matches.** The units, buildings and sectors of every player were counted in every copy every
+five seconds.
+
+- With all branches that are offered upstream merged together: a person and three bots, 20
+  minutes on Templar Knights, and another 12 with the final rules for the bots. The buildings
+  always agreed, the rest to within two.
+- The same with the Linux build and a bot with the Windows build under Wine, eight minutes.
+- A person and a bot on Under the Gun, 12 minutes, with its limit of 12 units.
+- The release build of this fork, all six factions on the six-faction version of The
+  Artificial, five of them bots, 24 minutes. No copy missed a unit, and none had a broken
+  position. In a second match the five started at the same moment, and each had its own faction
+  after six seconds.
+- Six matches of 20 minutes between the new bot and the earlier one
+  ([results](bots-and-forks.md#code-and-tests)).
+
+The matches with Windows, on Under the Gun and with six factions were played before the last
+rules for the bots: distance to other Host Stations, and defending in time. Those only change
+what the station decides.
+
+**How a bot ends**: when the person quits, after 22 seconds; when it has lost its Host
+Station; and when it is the last one.
+
+**The enemies of the campaign play as before.** On four maps the computer played itself for up
+to 20 minutes, with the new rules for bots in the code and without them: at every minute every unit
+was at the same place with the same energy, to the last bit. (On three other maps two runs of
+the same build already differ.)
+
+**Not tested:** playing on a real Windows PC, two computers in different networks, people
+against bots.
+
 ## On the current engine (22 December 2026, Red)
 
 Everything of this fork was moved to TeuZzZ's version of 20 December 2026 (`d101079`). All of

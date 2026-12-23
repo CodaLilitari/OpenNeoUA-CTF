@@ -45,6 +45,11 @@ there. The station of a bot (`_roboSkilled`) also does this:
   the scripts.
 - It remembers where it has seen guns and where it has lost squads, and only sends a squad
   there that is strong enough.
+- It keeps four sectors away from the other Host Stations, leaves when one that is about as
+  strong is as near as three, and does not go further than three sectors to build a radar
+  station.
+- When it is attacked and has less than half of its energy, it calls its squads home. The last
+  fifth, which it saves otherwise, then goes into defenders, too.
 
 Like the enemies in the campaign it gets about a third more energy than a person. A vehicle
 costs it about 60 % of what a person pays at first and more with each one it has; from about
@@ -69,20 +74,35 @@ with the AI as it is without these rules, at its best settings:
 
 | | Share of what was left | Sectors |
 |---|---|---|
-| hard | 37 % | 168 |
-| normal | 28 % | 110 |
-| easy | 24 % | 58 |
-| the AI without the new rules | 11 % | 28 |
+| hard | 33 % | 164 |
+| normal | 33 % | 130 |
+| easy | 20 % | 35 |
+| the AI without the new rules | 14 % | 31 |
 
-Eleven of the maps for two allow only 12 or 16 units. There, one against one and each side once,
-a hard bot had 73 % at the end and the AI without the new rules 27 %. On most of these maps the
-side decides more than the player: on Under the Gun the Taerkasten won all 14 matches we let
-two hard bots play.
+One against one, each side once:
+
+| | Maps | Share of what was left |
+|---|---|---|
+| hard and the AI without the new rules | ten larger ones, 30 minutes | 81 : 19 |
+| | the eleven that allow only 12 or 16 units | 71 : 29 |
+| hard and normal | the ten larger ones | 54 : 46 |
+
+On the larger maps the hard bot won 8 of the 20 matches in that time and lost none. On most of
+the small ones the side decides more than the player: on Under the Gun the Taerkasten won all
+14 matches we let two hard bots play.
+
+**Hard and normal are too close together.** Making `normal` slower in `BotSkills` is the next
+thing to do here.
 
 What takes most away when it is missing: that squads look for work themselves (the share
 falls from 33 to 15 %), and spending the purse for attacks on everything (from 36 to 20 %).
 What sounded just as good and did not help or did harm: more scouts, a standing reserve for
-attacks, all squads striking together, keeping the station away from known enemies.
+attacks, all squads striking together, stronger vehicles where the number of units is limited.
+
+These matches cannot show everything, because both sides play by the same rules. Matches over
+the network against the earlier bot showed two blunders: the station walked up to another one,
+whose cannons need only seconds, and it crossed the map to build a radar station at the front.
+That is where the rules about distance come from.
 
 ### Code and tests
 
@@ -94,7 +114,14 @@ attacks, all squads striking together, keeping the station away from known enemi
 
 This bot replaced an earlier one that planned with the what-if model below and turned the
 wishes of the station AI up and down, with a character for each faction and lines of chat
-(until `efb464d`).@@OLDNEW@@
+(until `efb464d`). In six network matches against it, 20 minutes on three maps with each side
+once, the new one was ahead in all six and never lost its station:
+
+| Map | Sectors, new and old | With the sides swapped |
+|---|---|---|
+| Devastators (104) | 752 : 24 | 723 : 38 |
+| Clashing (142) | 65 : 33 | 75 : 24 |
+| Friedrich II (101) | 180 : 16 | 178 : 18 |
 
 ## Station buildings in network games
 
