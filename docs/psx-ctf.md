@@ -154,39 +154,42 @@ that is out of the match is an easy point for everybody else.
 
 ## In the code
 
-| File | |
+| File, under `Data/` | |
 |---|---|
 | `src/world/flagmatch.*` | The rules, without anything of the engine. Tested alone by `tests/test_flagmatch.cpp` |
-| `src/world/arena.*` | The match: setup, the AI's settings, carriers, scores, the end |
-| `src/world/arenadraw.cpp` | Flags in the world, marks for the map and the radar, scores |
-| `src/world/arenamenu.cpp` | The menu |
-| `Interface/Arena/flag.svg` | The icon |
+| `src/world/arena.h` | What the engine knows of a match: the setup, the state, the strengths of the AI |
+| `src/game/yw_arena.cpp` | The match: Host Stations, carriers, scores, the end |
+| `src/game/yw_arena_draw.cpp` | Flags in the world, marks for the map and the radar, scores |
+| `src/game/yw_arena_menu.cpp` | The menu |
+| `Graphics/Map/Markers/flag.svg` | The icon |
 
 The rest of the engine calls these in a few places, each a line or two:
 
-| Where | What |
+| Where, under `Data/src/` | What |
 |---|---|
-| `yw.cpp`, `ypaworld_func129` | A shot at the ground can take a flag |
-| `yw.cpp`, `ypaworld_func148` | Nobody builds on a flag's home |
-| `yw.cpp`, `Process` | The match goes on once per simulated frame |
-| `yparobo.cpp` | The AI's planner: flags to take, the thief of its own flag to stop |
-| `ypabact.cpp` | An AI unit sees the thief; squads do not turn back for repairs |
-| `yw_game.cpp`, `yw_game_ui.cpp` | Drawing, kills, the exit menu |
+| `game/yw_sectors.cpp`, `ypaworld_func129` | A shot at the ground can take a flag |
+| `game/yw_world_query.cpp` | Nobody builds on a flag's home |
+| `game/yw.cpp`, `Process` | The match goes on once per simulated frame |
+| `game/yparobo_ai_world.cpp`, `game/yparobo_ai_production.cpp` | The AI's planner: flags to take, the thief of its own flag to stop |
+| `game/ypabact_ai_path.cpp`, `game/ypabact_ai_combat.cpp` | An AI unit sees the thief; squads do not turn back for repairs |
+| `game/yw_render.cpp`, `game/yw_ui_render.cpp`, `game/yw_ui_map_window.cpp` | Drawing |
+| `game/yw_game_cleanup.cpp`, `game/yw_level_teardown.cpp` | Kills, the end of a level |
+| `game/yw_shell.cpp`, `game/yw_shell_input.cpp`, `game/yw_shell_session.cpp` | The menu, the Host Stations of the map |
 | `main.cpp` | Starting an arena, restarting it, going back to its menu |
 
-`src/world/ctf_rules.*` is the earlier, independent rules module of this fork. It has other
-rules (fixed bases, a flag that stays where it falls) and a snapshot format for the
+`Data/src/world/ctf_rules.*` is the earlier, independent rules module of this fork. It has
+other rules (fixed bases, a flag that stays where it falls) and a snapshot format for the
 network. The game does not use it.
 
 ### Trying it without playing
 
 ```
-OpenNeoUA -arena LEVEL [ctf|dm] [easy|normal|hard] [-simulate MINUTES]
+bin/OpenNeoUA_Engine -arena LEVEL [ctf|dm] [easy|normal|hard] [-simulate MINUTES]
 ```
 
 `-arena` skips the menu. `-simulate` plays that much of the match without drawing it, as
-fast as the computer can, and quits. With `game.spectator_mode = yes` in `nucleus.ini` the
-AI plays every side. Everything that happens is in `env/ypa_log.txt`, in lines that begin
+fast as the computer can, and quits. With `game.spectator_mode = yes` in `Data/OpenNeoUA.ini` the
+AI plays every side. Everything that happens is in `Data/Env/ypa_log.txt`, in lines that begin
 with `Arena:`.
 
 ## How it was checked
