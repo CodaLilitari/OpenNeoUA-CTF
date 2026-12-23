@@ -150,6 +150,20 @@ void Execute(NC_STACK_ypaworld *world, const Flags::Action &a)
     case Flags::ActionKind::JoinSession:
         usr.JoinLobbyLessGame();      // what ConnectToServer runs after a connect
         break;
+    case Flags::ActionKind::BeginWith:
+    {
+        // JoinLobbyLessGame has just chosen the first faction of the map. The others hear
+        // about the choice after the first WELCOME; until then it can be another one.
+        bool told = false;
+        for (const UserData::TNetPlayerLobbyData &player : usr.lobbyPlayers)
+            told = told || player.Welcomed;
+        if (!told && (usr.FreeFraction & a.faction))
+        {
+            usr.FreeFraction = (usr.FreeFraction | usr.SelectedFraction) & ~a.faction;
+            usr.SelectedFraction = a.faction;
+        }
+        break;
+    }
     case Flags::ActionKind::PressCode:  // faction button, Ready (1208) or Start (1200)
     case Flags::ActionKind::StartAlone: // Start (1200) that launches without the confirmation
         break;                          // queued in the driver: the screen takes it in its frame

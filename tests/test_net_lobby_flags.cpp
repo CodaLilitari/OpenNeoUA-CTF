@@ -147,6 +147,7 @@ struct Shell
                                     // asked for it between frames, where the next frame clears it)
     bool confirmDialog = false;     // the "start alone?" confirmation is open
     bool stuck = false;             // the screen never takes a pressed widget
+    bool beginWith = true;          // false: a WELCOME came before the first choice
 
     Shell()
     {
@@ -320,6 +321,19 @@ struct Shell
         case ActionKind::JoinSession:
             trace.push_back("join-session");
             break;
+        case ActionKind::BeginWith:
+        {
+            // As the engine: not over a faction somebody is known to hold.
+            bool free = (v.mapFactions & a.faction) != 0;
+            for (const Player &p : v.players)
+                free = free && (p.me || p.faction != a.faction);
+            if (free && beginWith)
+            {
+                v.selectedFaction = a.faction;
+                Me().faction = a.faction;
+            }
+            break;
+        }
         case ActionKind::PressCode:
             trace.push_back("code:" + std::to_string(a.code));
             break;
@@ -425,6 +439,7 @@ static void TestClientFlow()
 {
     Driver d(P({"-net-join", "127.0.0.1", "-net-name", "C1", "-net-faction", "4", "-net-ready"}));
     Shell s;
+    s.beginWith = false; // the faction has to be clicked
     s.failures = {ZNDNet::CONNFAIL_NO_ANSWER, ZNDNet::CONNFAIL_NAME};
     s.remote = {Remote("HOST1", 1, true)};
     s.Run(d, 400, 50, [&] { return d.step() == Step::Faction; });
@@ -482,6 +497,42 @@ static void TestJoinFailures()
         s.v.clientConnected = true;
         s.Run(d, 3);
         Require(s.trace.back() == "join-session", "a connected client was connected again: " + s.Trace());
+    }
+}
+
+static void TestJoiningTogether()
+{
+    {
+        // The wanted faction is held from the start: no click is needed, and
+        // no other joining player sees this one on a faction it will leave.
+        Driver d(P({"-net-join", "127.0.0.1", "-net-name", "BOT1", "-net-ready"}), 4);
+        Shell s;
+        s.remote = {Remote("HOST1", 1, true)};
+        s.v.welcomed = true;
+        s.Run(d, 300, 50, [&] { return d.step() == Step::WaitStart; });
+        Require(d.step() == Step::WaitStart && s.v.selectedFaction == (1u << 4) && s.v.readySent &&
+                !Contains(s.Trace(), "code:" + std::to_string(FactionCode(4))), "the wanted faction was not held from the start: " +
+                s.Trace() + " / " + d.error());
+    }
+    for (const bool chosen : {false, true})
+    {
+        // Another player that joined at the same moment holds it for three
+        // seconds, until it takes its own.
+        Driver d(P(chosen ? std::vector<std::string>{"-net-join", "127.0.0.1", "-net-name", "C1", "-net-faction", "ghorkov", "-net-ready"}
+                          : std::vector<std::string>{"-net-join", "127.0.0.1", "-net-name", "C1", "-net-ready"}), chosen ? 0 : 6);
+        Shell s;
+        s.beginWith = false;
+        s.remote = {Remote("HOST1", 1, true), Remote("BOT2", 6, false)};
+        s.v.welcomed = true;
+        s.Run(d, 300, 50, [&] { return d.step() == Step::Faction; });
+        s.Run(d, 60);
+        Require(d.step() == Step::Faction && !s.v.readySent, "a faction held for a moment counted as taken: " + d.error());
+        for (Player &p : s.v.players)
+            if (p.name == "BOT2")
+                p.faction = 1u << 4;
+        s.Run(d, 300, 50, [&] { return d.step() == Step::WaitStart; });
+        Require(d.step() == Step::WaitStart && s.v.selectedFaction == (1u << 6) && s.v.readySent,
+                "the faction was not chosen once it was free: " + s.Trace() + " / " + d.error());
     }
 }
 
@@ -672,6 +723,7 @@ static void TestPressBookkeeping()
         // A press made on one screen is never handed to another one.
         Driver d(P({"-net-join", "127.0.0.1", "-net-name", "C1", "-net-faction", "4"}));
         Shell s;
+        s.beginWith = false; // the faction has to be clicked
         s.remote = {Remote("HOST1", 1, true)};
         s.v.welcomed = true;
         s.Run(d, 300, 50, [&] { return d.queued().code != 0 && d.step() == Step::Faction; });
@@ -702,6 +754,7 @@ int main()
     TestHostFlow();
     TestClientFlow();
     TestJoinFailures();
+    TestJoiningTogether();
     TestFactionProblems();
     TestHostProblems();
     TestPressBookkeeping();

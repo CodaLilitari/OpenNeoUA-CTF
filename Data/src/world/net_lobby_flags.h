@@ -322,6 +322,7 @@ enum class ActionKind
     SubmitText,     // put text in the field, then the OK widget (code)
     ChooseLevel,    // select levelId at listIndex in the map list, then OK (code)
     JoinSession,    // connected but not in the session yet: join it
+    BeginWith,      // just joined: hold faction instead of the first free one, if nobody has it
     PressCode,      // a click on widget, reporting code
     StartAlone,     // Start (code) for a host with no other player; see Press::startAlone
     Fail,           // stop; message says why
@@ -336,6 +337,7 @@ struct Action
     int listIndex = -1;
     std::uint16_t code = 0;         // non-zero: the driver queues this press (see Press)
     int widget = 0;
+    std::uint32_t faction = 0;      // BeginWith: the faction bit
     std::string message;
 };
 
@@ -366,6 +368,7 @@ public:
         JoinRetryMs = 2000,
         WelcomeTimeoutMs = 60000,
         WidgetTimeoutMs = 15000,
+        TakenTimeoutMs = 10000, // another player holds the wanted faction this long: it is taken
         SettleMs = 1500,      // after a faction change, before READY
         StartHoldMs = 2000,   // the start condition must hold this long
         ProgressMs = 15000,
@@ -600,7 +603,15 @@ private:
             if (v.screen == Screen::Session)
             {
                 Enter(want_ ? Step::Faction : AfterFaction(), v);
-                return Note("joined " + o_.joinAddress + " after " + std::to_string(attempts_) + " attempt(s)");
+                Action a = Note("joined " + o_.joinAddress + " after " + std::to_string(attempts_) + " attempt(s)");
+                if (want_)
+                {
+                    // Whoever joins first holds the first free faction, which
+                    // is somebody else's when several players join at once.
+                    a.kind = ActionKind::BeginWith;
+                    a.faction = 1u << want_;
+                }
+                return a;
             }
             if (v.screen == Screen::SessionSelect)
                 return Fail("the server at " + o_.joinAddress + " lists sessions; joining one is not supported");
@@ -729,7 +740,12 @@ private:
                       FactionList(v.mapFactions) + ")";
         for (const Player &p : v.players)
             if (problem.empty() && !p.me && p.faction == bit)
+            {
+                // Its owner may have joined a moment ago and not chosen yet.
+                if (Elapsed(v) < TakenTimeoutMs)
+                    return Action();
                 problem = name + " is taken by " + p.name;
+            }
         if (!problem.empty())
         {
             if (explicit_)
