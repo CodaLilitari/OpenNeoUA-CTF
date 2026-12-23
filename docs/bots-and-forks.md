@@ -14,9 +14,9 @@ Start one extra game process per bot with the `-bot` flag, then join (or
 host) exactly as a human would — lobby, faction pick, READY, CRC, LOAD:
 
 ```text
-OpenNeoUA -bot Ghorkov:Veteran
-OpenNeoUA -bot black-sect:cadet
-OpenNeoUA -bot 2:0
+bin/OpenNeoUA_Engine -bot Ghorkov:Veteran
+bin/OpenNeoUA_Engine -bot black-sect:cadet
+bin/OpenNeoUA_Engine -bot 2:0
 ```
 
 The spec is `Faction:Difficulty`. Factions: `Resistance`, `Ghorkov`,
@@ -35,7 +35,7 @@ not converge. Bots appear in the lobby as ordinary players. Give each a
 callsign without spaces of at most 20 characters, such as the ones
 `BotDisplayName` makes (`Bot-Ghorkov-Vet`, `Bot-BlackSect-Cdt`): the name
 screen refuses spaces, ZNDNet cuts names to 20 characters, and callsigns must
-be unique. An invalid spec is reported on stderr and in `env/ypa_log.txt`,
+be unique. An invalid spec is reported on stderr and in `Data/Env/ypa_log.txt`,
 and the process then plays as a normal player.
 
 Each faction plays differently (weights in `Data/src/world/net_bot.h`):

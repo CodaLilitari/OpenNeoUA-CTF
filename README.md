@@ -1,3 +1,53 @@
+# OpenNeoUA-CTF
+
+A fork of **[TeuZzZ-17/OpenNeoUA](https://github.com/TeuZzZ-17/OpenNeoUA)**, the open-source
+engine for *Urban Assault* (1998). It has everything of that version, on its state of
+20 December 2026 (`d101079`), and adds these:
+
+- **Capture the Flag and Deathmatch against the AI**, on every multiplayer map. *Arena* on
+  the title screen opens the menu. The rules of Capture the Flag are those of the cancelled
+  PlayStation version. → [Rules, code and tests](docs/psx-ctf.md)
+- **Network games for up to six players**, with the Black Sect and the Sulgogars as fifth and
+  sixth faction. They need maps with a Host Station for them; a tool makes two from your own
+  copy of the game. → [Six players](docs/six-faction-multiplayer.md)
+- **Network games that hold together better.** A host refuses other versions, a full lobby
+  and a match that has started, and the game says why joining failed. Several faults that
+  made the players' worlds drift apart are gone.
+- **Bots** that join a network game like any other player.
+  → [Bots](docs/bots-and-forks.md)
+- **Voices for four factions** in network games: Black Sect, Sulgogars, Ghorkov and
+  Taerkasten. *Faction Voices* in the Options switches them off, and `game.faction_voices`
+  in `Data/OpenNeoUA.ini` does the same. → [How they were made](docs/faction-audio.md)
+- **An interface for AI agents** that want to look at the game and play it.
+  → [Agent control](docs/agent-control.md)
+
+**Not there yet:** Capture the Flag between people over the network, saving a game in an
+arena, and an evening of play on a real Windows PC. What has been tested, and how, is in
+[Tests](docs/validation-status.md). Whoever continues finds the state of the work in the
+[handoff note](docs/handoff.md).
+
+You need your own copy of the original game. Building and installing work as described
+[below](#getting-openneoua), with this repository in place of the original one. There are
+also scripts that build everything into one package, for
+[Linux](docs/linux-build.md) and [Windows](docs/windows-build.md).
+
+**Who made what.** The engine is the work of TeuZzZ-17, of Marisa-Chan (`UA_source`) and of
+everybody who contributed to them; their history, licence and notices are all here. The
+additions come from Andrei Kiralv and his AI collaborators: Coda (six players, prototype
+research, the first rules module), Lily (review, maps, voices), a session of Muse Code (the
+first version of the new netcode and of the bots) and Red (arenas, network faults, voices,
+the move to the current engine). The parts that are useful to everybody are
+[offered upstream](docs/handoff.md#offered-upstream).
+
+- The research into the PlayStation prototypes: [OpenUrbanAssaultPSX](https://github.com/CodaLilitari/OpenUrbanAssaultPSX),
+  and Coda's earlier [article and evidence](docs/psx-prototypes/README.md)
+- [An independent rules module](ctf/README.md) for Capture the Flag with a snapshot format for
+  the network. The game does not use it.
+
+What follows is the README of the original project.
+
+---
+
 # OpenNeoUA
 
 <img width="1280" height="800" alt="Screenshot 2026-12-10 012744" src="https://github.com/user-attachments/assets/f0447547-df89-4b98-a242-ff5c50139994" />

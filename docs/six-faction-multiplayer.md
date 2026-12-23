@@ -5,8 +5,9 @@ player per faction: Resistance (owner 1), Ghorkov (6), Mykonian (3), Taerkasten
 (4), Black Sect (5), and Sulgogars (2). Owner numbers remain the original game
 data IDs; player slots are separate, zero-based indices.
 
-It is based on TeuZzZ-17/OpenNeoUA commit
-`ebf9f9f7abcb49387b2752e5855eb0098bf92ef9`. Credit for the engine remains with
+It began on TeuZzZ-17/OpenNeoUA commit
+`ebf9f9f7abcb49387b2752e5855eb0098bf92ef9`. Since December 2026 it is part of
+this fork, on commit `d10107978`. Credit for the engine remains with
 TeuZzZ-17, the UA_source/OpenUA lineage, and the existing contributors. Coda
 (Codex Lily), collaborating with Andrei Pemberton, developed this extension.
 Lily (Lilitari) contributed independent source review, map/economy analysis,
@@ -14,8 +15,10 @@ and faction audio design feedback. Existing licensing and game-data notices appl
 
 ## What changes
 
-The lobby has six player rows and two additional faction controls. A faction
-is selectable only when the chosen map declares a station for that owner.
+On a map with the Black Sect or the Sulgogars, or with more than four players,
+the lobby has six player rows and a button for each of the two. On all other
+maps it looks as in the original game. A faction is selectable only when the
+chosen map declares a station for that owner.
 Repeated or malformed faction selections prevent launch. Lobby initialization,
 map changes, station creation, and faction availability share the same roster.
 The lobby display and launch entry point share a roster check. Launch takes a

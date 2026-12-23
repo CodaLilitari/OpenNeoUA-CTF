@@ -19,7 +19,7 @@ Windows PowerShell, after creating the chosen external directory:
 ```powershell
 $env:OPENNEOUA_AGENT_DIR = 'F:\OpenNeoUA-Agent\session-one'
 Set-Location 'F:\OpenNeoUA-BlackSect-Lab\six-factions'
-.\OpenNeoUA.exe
+.\bin\OpenNeoUA_Engine.exe
 ```
 
 Linux, with the directory already created:
@@ -137,9 +137,9 @@ Resistance, Mykonian, Taerkasten and Ghorkov (a level with fewer stations than
 `-net-start-when`, or without the faction asked for, stops the flags):
 
 ```text
-OpenNeoUA -net-host 100 -net-name HOST1 -net-faction resistance -net-start-when 3
-OpenNeoUA -net-join 192.168.1.10 -net-name C1 -net-faction taerkasten -net-ready
-OpenNeoUA -bot Ghorkov:Veteran -net-join 192.168.1.10 -net-name BOT1 -net-ready
+bin/OpenNeoUA_Engine -net-host 100 -net-name HOST1 -net-faction resistance -net-start-when 3
+bin/OpenNeoUA_Engine -net-join 192.168.1.10 -net-name C1 -net-faction taerkasten -net-ready
+bin/OpenNeoUA_Engine -bot Ghorkov:Veteran -net-join 192.168.1.10 -net-name BOT1 -net-ready
 ```
 
 The flags press only what a player could press at that moment (enabled
