@@ -69,8 +69,9 @@ the network yet.
 Two or more kinds of station played each other on six multiplayer maps, 20 minutes at a time
 and as fast as the computer can (`-simulate`), with every one of them once in every place, so
 that maps and factions cancel out. What counts is the share of all stations, sectors and
-units that are left. Only what won is in the code. The same way, the strengths compared
-with the AI as it is without these rules, at its best settings:
+units that are left. Only what won is in the code. The [tool for it](../tools/bot-duels/README.md)
+is here. The same way, the strengths compared with the AI as it is without these rules, at its
+best settings:
 
 | | Share of what was left | Sectors |
 |---|---|---|
@@ -92,7 +93,7 @@ the small ones the side decides more than the player: on Under the Gun the Taerk
 14 matches we let two hard bots play.
 
 **Hard and normal are too close together.** Making `normal` slower in `BotSkills` is the next
-thing to do here.
+thing to do here; the tool shows how much that changes.
 
 What takes most away when it is missing: that squads look for work themselves (the share
 falls from 33 to 15 %), and spending the purse for attacks on everything (from 36 to 20 %).

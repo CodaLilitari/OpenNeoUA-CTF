@@ -77,7 +77,7 @@ Among themselves the branches do not conflict.
    that is out ([both](psx-ctf.md#what-is-different-here)).
 2. **A real Windows PC**, and a network game between two houses.
 3. **The bots.** `normal` is almost as strong as `hard` (46 to 54 % one against one) and
-   should be slower. A button in the lobby that starts a bot on this computer is missing. The
+   should be slower; [this tool](../tools/bot-duels/README.md) compares them. A button in the lobby that starts a bot on this computer is missing. The
    arenas still have the AI of the campaign; `_roboSkilled` gives their stations what the bots
    know, but then they need less energy at the start than now.
 4. **Capture the Flag between people.** One machine has to decide. `World::FlagMatch` holds

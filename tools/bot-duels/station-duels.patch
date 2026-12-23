@@ -1,0 +1,253 @@
+diff --git a/Data/src/game/duel_stations.h b/Data/src/game/duel_stations.h
+new file mode 100644
+index 00000000..4ebe22c6
+--- /dev/null
++++ b/Data/src/game/duel_stations.h
+@@ -0,0 +1,34 @@
++#pragma once
++
++// For test builds only: kinds of station play each other in arenas. See tools/bot-duels.
++
++#include <cstdlib>
++#include <map>
++#include <sstream>
++#include <string>
++#include <vector>
++
++// DUEL="1=98,98,92,88,95,40,65,80,5000,90000,1500;6=..." says how the station of each owner
++// plays. The numbers are a line of BotSkills in yw_bot.cpp. Without the last one it is the
++// station AI without the rules for bots.
++inline const std::map<int, std::vector<int>> &DuelStations()
++{
++    static const std::map<int, std::vector<int>> stations = []
++    {
++        std::map<int, std::vector<int>> result;
++        const char *text = std::getenv("DUEL");
++        std::istringstream all(text ? text : "");
++        for (std::string one; std::getline(all, one, ';'); )
++        {
++            const size_t equals = one.find('=');
++            std::istringstream line(equals == std::string::npos ? "" : one.substr(equals + 1));
++            std::vector<int> numbers;
++            for (std::string number; std::getline(line, number, ','); )
++                numbers.push_back(std::atoi(number.c_str()));
++            if ( numbers.size() >= 10 )
++                result[std::atoi(one.c_str())] = numbers;
++        }
++        return result;
++    }();
++    return stations;
++}
+diff --git a/Data/src/game/yparobo_ai_production.cpp b/Data/src/game/yparobo_ai_production.cpp
+index c93374fe..13abca43 100644
+--- a/Data/src/game/yparobo_ai_production.cpp
++++ b/Data/src/game/yparobo_ai_production.cpp
+@@ -4,6 +4,7 @@
+ #include <stddef.h>
+ #include <string.h>
+ #include "common/log.h"
++#include "game/duel_stations.h"
+ #include "game/yw.h"
+ #include "game/yparobo.h"
+ #include "game/yw_net.h"
+@@ -116,7 +117,8 @@ bool NC_STACK_ypaworld::IsVehicleProductionLimitReached(int owner, int vehicleId
+ // The unit limit of a multiplayer map, if it is a hard one.
+ bool NC_STACK_ypaworld::IsUnitLimitReached(int owner) const
+ {
+-    return _isNetGame && !_levelUnitLimitType && _levelUnitLimit <= _countUnitsPerOwner[owner];
++    return (_isNetGame || (!DuelStations().empty() && _levelUnitLimit)) &&
++           !_levelUnitLimitType && _levelUnitLimit <= _countUnitsPerOwner[owner];
+ }
+ 
+ NC_STACK_ypabact *yparobo_TryCreateGenesisUnit(NC_STACK_yparobo *robo,
+diff --git a/Data/src/game/yw_arena.cpp b/Data/src/game/yw_arena.cpp
+index 6d61dbd4..3d06f8c6 100644
+--- a/Data/src/game/yw_arena.cpp
++++ b/Data/src/game/yw_arena.cpp
+@@ -5,6 +5,7 @@
+ #include <string>
+ #include <vector>
+ #include "common/includes.h"
++#include "game/duel_stations.h"
+ #include "game/yw.h"
+ #include "game/yparobo.h"
+ #include "locale/locale.h"
+@@ -137,6 +138,23 @@ std::vector<MapRobo> NC_STACK_ypaworld::ArenaRobos(std::vector<MapRobo> robos) c
+         robo.ConDelay = robo.RecDelay = robo.RadDelay = robo.SafDelay = ai.FirstMove;
+         robo.RobDelay = robo.CplDelay = ai.FirstAttack;
+         robo.DefDelay = robo.PowDelay = 0;
++
++        const auto station = DuelStations().find(robo.Owner);
++        if ( station == DuelStations().end() )
++            continue;
++
++        const std::vector<int> &numbers = station->second;
++        robo.ConBudget = numbers[0];
++        robo.DefBudget = numbers[1];
++        robo.RecBudget = numbers[2];
++        robo.RobBudget = numbers[3];
++        robo.PowBudget = numbers[4];
++        robo.RadBudget = numbers[5];
++        robo.SafBudget = numbers[6];
++        robo.CplBudget = numbers[7];
++        robo.ConDelay = robo.RecDelay = robo.RadDelay = robo.SafDelay = numbers[8];
++        robo.RobDelay = numbers[9];
++        robo.CplDelay = numbers.size() > 10 ? numbers[8] : numbers[9];
+     }
+ 
+     return robos;
+@@ -211,6 +229,66 @@ void NC_STACK_ypaworld::ArenaMessage(const std::string &text)
+     ypaworld_func159(&msg);
+ }
+ 
++// A duel has the rules of a network game: a quarter of the energy, and a hard unit limit.
++static void DuelBegin(NC_STACK_ypaworld *world)
++{
++    for ( NC_STACK_ypabact *unit : world->_unitsList )
++    {
++        NC_STACK_yparobo *host = dynamic_cast<NC_STACK_yparobo *>(unit);
++        const auto station = DuelStations().find(unit->_owner);
++        if ( !host || station == DuelStations().end() )
++            continue;
++
++        host->_energy_max /= 4;
++        host->_energy = host->_roboVehicleSpare = host->_energy_max;
++        host->_roboSkilled = station->second.size() > 10;
++        if ( host->_roboSkilled )
++            host->_roboOrderPause = station->second[10];
++    }
++}
++
++// Once a minute: what everybody has.
++static void DuelLog(NC_STACK_ypaworld *world, const World::TArena &arena)
++{
++    std::array<bool, World::TArena::OwnerCount> alive{};
++    std::array<int, World::TArena::OwnerCount> sectors{}, units{};
++    std::array<double, World::TArena::OwnerCount> army{};
++
++    for (const cellArea &cell : world->Sectors())
++    {
++        if ( cell.owner < World::TArena::OwnerCount )
++            sectors[cell.owner]++;
++    }
++
++    std::vector<NC_STACK_ypabact *> todo;
++    for ( NC_STACK_ypabact *unit : world->_unitsList )
++        todo.push_back(unit);
++    while ( !todo.empty() )
++    {
++        NC_STACK_ypabact *unit = todo.back();
++        todo.pop_back();
++        for ( NC_STACK_ypabact *kid : unit->_kidList )
++            todo.push_back(kid);
++
++        if ( unit->_owner >= World::TArena::OwnerCount || !ArenaAlive(unit) )
++            continue;
++        if ( unit->_bact_type == BACT_TYPES_ROBO )
++            alive[unit->_owner] = true;
++        else if ( unit->_bact_type != BACT_TYPES_GUN && unit->_bact_type != BACT_TYPES_MISSLE )
++        {
++            units[unit->_owner]++;
++            army[unit->_owner] += std::max(0, unit->_energy);
++        }
++    }
++
++    for (int owner = 1; owner < World::TArena::OwnerCount; owner++)
++    {
++        if ( arena.TookPart[owner] )
++            ypa_log_out("Duel: minute %d owner %d alive %d sectors %d units %d army %.0f\n", world->_timeStamp / 61440,
++                        owner, alive[owner] ? 1 : 0, sectors[owner], units[owner], army[owner]);
++    }
++}
++
+ void NC_STACK_ypaworld::ArenaDecide(int winner)
+ {
+     if ( _arena.Decided() )
+@@ -220,6 +298,8 @@ void NC_STACK_ypaworld::ArenaDecide(int winner)
+     _arena.EndTime = _timeStamp;
+     ypa_log_out("Arena: %d decided, owner %d wins\n", _timeStamp, winner);
+     ArenaLogScores();
++    if ( !DuelStations().empty() )
++        DuelLog(this, _arena);
+ }
+ 
+ void NC_STACK_ypaworld::ArenaLogScores() const
+@@ -236,6 +316,20 @@ void NC_STACK_ypaworld::ArenaUpdate()
+     if ( !_arena.Running || !_userRobo )
+         return;
+ 
++    if ( !DuelStations().empty() )
++    {
++        static bool begun = false;
++        static int32_t nextLog = 0;
++        if ( !begun )
++            DuelBegin(this);
++        begun = true;
++        if ( _timeStamp >= nextLog )
++        {
++            nextLog = _timeStamp + 61440;
++            DuelLog(this, _arena);
++        }
++    }
++
+     std::array<NC_STACK_ypabact *, World::TArena::OwnerCount> hosts{};
+     int living = 0;
+     int lastLiving = 0;
+@@ -287,7 +381,7 @@ void NC_STACK_ypaworld::ArenaUpdate()
+     }
+ 
+     // Without a Host Station a player has lost, whoever else is left.
+-    if ( !hosts[_arena.PlayerOwner] )
++    if ( !hosts[_arena.PlayerOwner] && DuelStations().empty() )
+         ArenaDecide(living == 1 ? lastLiving : 0);
+     else if ( living < 2 )
+         ArenaDecide(lastLiving);
+diff --git a/Data/src/game/yw_sectors.cpp b/Data/src/game/yw_sectors.cpp
+index d37be88f..ca6f35ba 100644
+--- a/Data/src/game/yw_sectors.cpp
++++ b/Data/src/game/yw_sectors.cpp
+@@ -11,6 +11,7 @@
+ #include <string>
+ #include <tuple>
+ #include "common/includes.h"
++#include "game/duel_stations.h"
+ #include "game/yw.h"
+ #include "game/yw_internal.h"
+ #include "nucleus/loaders.h"
+@@ -328,6 +329,25 @@ void ypaworld_func129__sub0(NC_STACK_ypaworld *yw, const cellArea &cell, yw_arg1
+     }
+ }
+ 
++// In a duel everybody gets what a technology building has for him, as in a network game.
++static void DuelUpgrade(NC_STACK_ypaworld *world, const cellArea &cell)
++{
++    const TMapGem &gem = world->_techUpgrades[cell.PurposeIndex];
++    int vehicle = 0, building = 0;
++    switch ( cell.owner )
++    {
++    case 1: vehicle = gem.NwVprotoNum1; building = gem.NwBprotoNum1; break;
++    case 6: vehicle = gem.NwVprotoNum2; building = gem.NwBprotoNum2; break;
++    case 3: vehicle = gem.NwVprotoNum3; building = gem.NwBprotoNum3; break;
++    case 4: vehicle = gem.NwVprotoNum4; building = gem.NwBprotoNum4; break;
++    default: return;
++    }
++    if ( vehicle )
++        world->_vhclProtos[vehicle].disable_enable_bitmask |= 1 << cell.owner;
++    if ( building )
++        world->_buildProtos[building].EnableMask |= 1 << cell.owner;
++}
++
+ void NC_STACK_ypaworld::ApplyBuildingHealthChange(cellArea *cell, int bldX, int bldY,
+                                                    int targetHealth, yw_arg129 *arg)
+ {
+@@ -364,7 +384,9 @@ void NC_STACK_ypaworld::ApplyBuildingHealthChange(cellArea *cell, int bldX, int
+ 
+     if ( cell->PurposeType == cellArea::PT_TECHUPGRADE )
+     {
+-        if ( _userRobo && _userRobo->_owner == cell->owner )
++        if ( !DuelStations().empty() )
++            DuelUpgrade(this, *cell);
++        else if ( _userRobo && _userRobo->_owner == cell->owner )
+         {
+             if ( _isNetGame )
+                 sub_47C29C(this, cell, cell->PurposeIndex);
