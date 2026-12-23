@@ -1711,6 +1711,10 @@ void UserData::ConnectToServer(std::string connStr){
             break;
         }
 
+        // The callers emptied the field, but the address in it may only need a correction.
+        netName = connStr;
+        netNameCurPos = netName.size();
+
         // Nobody is there to close the box when the -net-* flags join.
         if ( !NetAuto::Active() )
             ShowMenuMsgBox(0, fmt::sprintf(Locale::Text::OpenUA(Locale::OUA_NET_JOIN_FAILED), connStr),
