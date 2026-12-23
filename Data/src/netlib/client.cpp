@@ -35,7 +35,7 @@ void ZNDClient::Stop()
     }
     if (sock)
     {
-        SDLNet_UDP_Close(sock);
+        Net::UdpClose(sock);
         sock = nullptr;
     }
 

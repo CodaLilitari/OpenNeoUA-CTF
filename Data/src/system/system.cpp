@@ -14,7 +14,6 @@
 #include "fsmgr.h"
 #include "inivals.h"
 #include "common/utils.h"
-#include "../agent/bridge.h"
 
 
 namespace System

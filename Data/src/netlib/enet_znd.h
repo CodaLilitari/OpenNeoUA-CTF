@@ -86,8 +86,8 @@ private:
     std::map<std::uint64_t, std::string> users_;
     SDL_Thread *pumpThread_ = nullptr;
     std::atomic_bool pumpEnd_{false};
-    SDL_mutex *usersMutex_ = nullptr;
-    SDL_mutex *netMutex_ = nullptr; // guards transport_ (ENet is single-threaded)
+    SDL_Mutex *usersMutex_ = nullptr;
+    SDL_Mutex *netMutex_ = nullptr; // guards transport_ (ENet is single-threaded)
     bool sessionOpen_ = true;
 };
 

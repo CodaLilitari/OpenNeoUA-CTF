@@ -2,9 +2,11 @@
 #define OPENNEOUA_AGENT_BRIDGE_H
 #include <cstdint>
 #include <string>
+#include <vector>
 #include "fork_protocol.h"
 #include "net_observation.h"
 union SDL_Event;
+struct SDL_Window;
 namespace Agent {
 struct Snapshot {
     const char *screen = "unknown";
@@ -25,12 +27,14 @@ using ForkHandler = ForkResult (*)(const ForkCommand &command);
 // Engine registers its fork session before Init; without a handler fork_*
 // requests fail with fork_unavailable and are not advertised in session.json.
 void SetForkHandler(ForkHandler handler);
-void Init();
+// Reads the frame that was shown last: RGB, rows from the bottom up. The sizes
+// go in as the most that is wanted and come back as what was read.
+using CaptureHandler = bool (*)(std::vector<uint8_t> *rgb, int *width, int *height);
+void Init(SDL_Window *gameWindow, CaptureHandler capture);
 bool Enabled();  // an agent directory is active; the engine fills Snapshot::net only then
 void BeforeEvents();
-void BeforeSwap();
 void AfterFrame(const Snapshot &snapshot);
 void Shutdown();
-int EventFilter(void *, SDL_Event *event);
+bool EventFilter(void *, SDL_Event *event);
 }
 #endif

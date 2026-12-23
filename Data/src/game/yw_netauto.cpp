@@ -8,7 +8,7 @@
 #include <memory>
 #include <vector>
 
-#include <SDL2/SDL.h>
+#include <SDL3/SDL.h>
 
 #include "common/log.h"
 #include "game/yw.h"

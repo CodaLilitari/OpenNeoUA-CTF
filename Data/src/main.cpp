@@ -58,6 +58,7 @@
 #endif
 
 #include "common/crashdiag.h"
+#include "system/gpu.h"
 #include "agent/bridge.h"
 #include "game/yw_bot.h"
 #include "game/yw_fork.h"
@@ -969,7 +970,7 @@ int main(int argc, char *argv[])
     ypaworld->CreateNewGuiElements();
 
     ForkBridge::RegisterAgentHandler(ypaworld);
-    Agent::Init();
+    Agent::Init(System::GetWindow(), GPU::ReadLastFrameRGB);
     BotRuntime::InitFromCmdLine();
     NetAuto::InitFromCmdLine(); // -net-* lobby flags; after -bot, whose faction is their default
     System::EventsAddHandler(Agent::EventFilter, true);

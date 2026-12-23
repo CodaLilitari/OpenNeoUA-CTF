@@ -1,7 +1,6 @@
 #include "bridge.h"
 #include "protocol.h"
-#include <SDL2/SDL.h>
-#include <SDL2/SDL_opengl.h>
+#include <SDL3/SDL.h>
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -45,12 +44,9 @@ std::string directory, session, lastRequest, cachedResponse;
 std::string completionError;
 uint64_t frame = 0, acknowledgeFrame = 0, nextPoll = 0, temporarySerial = 0;
 uint64_t appliedFrame = 0;
-uint64_t capturedFrame = 0;
-uint32_t capturedRequest = 0;
-int capturedWidth = 0, capturedHeight = 0;
-std::string capturedPixels;
-bool captureSucceeded = false;
-uint32_t envelopeType = static_cast<uint32_t>(-1);
+uint32_t envelopeType = 0; // SDL_RegisterEvents returns 0 when no type is left
+SDL_Window *window = nullptr;
+CaptureHandler captureHandler = nullptr;
 int envelopeSerial = 0;
 char envelopeTag;
 struct Envelope { SDL_Event event; bool agent; uint32_t request; };
@@ -207,12 +203,9 @@ bool ReadRequest(std::string &result) {
     result.assign(buffer, size);
     return true;
 }
-uint32_t WindowId() {
-    SDL_Window *window = SDL_GL_GetCurrentWindow();
-    return window ? SDL_GetWindowID(window) : 0;
-}
+SDL_WindowID WindowId() { return window ? SDL_GetWindowID(window) : 0; }
 bool Queue(const SDL_Event &event, bool agent = true) {
-    if (envelopes.size() >= 16 || envelopeType == static_cast<uint32_t>(-1)) return false;
+    if (envelopes.size() >= 16 || !envelopeType) return false;
     if (envelopeSerial == 2147483647) envelopeSerial = 0;
     const int serial = ++envelopeSerial;
     envelopes.emplace(serial, Envelope{event, agent, current.id});
@@ -220,7 +213,7 @@ bool Queue(const SDL_Event &event, bool agent = true) {
     wrapper.type = envelopeType;
     wrapper.user.code = serial;
     wrapper.user.data1 = &envelopeTag;
-    if (SDL_PushEvent(&wrapper) == 1) return true;
+    if (SDL_PushEvent(&wrapper)) return true;
     envelopes.erase(serial);
     return false;
 }
@@ -231,21 +224,21 @@ void DiscardQueuedAgentEvents() {
 }
 SDL_Event KeyEvent(const Command &command, bool down) {
     SDL_Event event = {};
-    event.type = down ? SDL_KEYDOWN : SDL_KEYUP;
+    event.type = down ? SDL_EVENT_KEY_DOWN : SDL_EVENT_KEY_UP;
     event.key.windowID = WindowId();
-    event.key.state = down ? SDL_PRESSED : SDL_RELEASED;
-    event.key.keysym.scancode = static_cast<SDL_Scancode>(command.a);
-    event.key.keysym.sym = SDL_GetKeyFromScancode(event.key.keysym.scancode);
+    event.key.down = down;
+    event.key.scancode = static_cast<SDL_Scancode>(command.a);
+    event.key.key = SDL_GetKeyFromScancode(event.key.scancode, SDL_KMOD_NONE, false);
     return event;
 }
 SDL_Event ButtonEvent(const Command &command, bool down) {
     SDL_Event event = {};
-    event.type = down ? SDL_MOUSEBUTTONDOWN : SDL_MOUSEBUTTONUP;
+    event.type = down ? SDL_EVENT_MOUSE_BUTTON_DOWN : SDL_EVENT_MOUSE_BUTTON_UP;
     event.button.windowID = WindowId();
-    event.button.state = down ? SDL_PRESSED : SDL_RELEASED;
+    event.button.down = down;
     event.button.button = static_cast<uint8_t>(command.a);
     event.button.clicks = 1;
-    event.button.x = command.b; event.button.y = command.c;
+    event.button.x = static_cast<float>(command.b); event.button.y = static_cast<float>(command.c);
     return event;
 }
 void ReleaseHeld() {
@@ -259,18 +252,21 @@ void ReleaseHeld() {
 bool SendTextCharacter() {
     char character = 0;
     if (!textPacer.Next(frame, character)) return true;
+    // The event only points to its text, which has to outlive the queue.
+    static char texts[128][2];
+    char *text = texts[static_cast<unsigned char>(character) & 127];
+    text[0] = character;
     SDL_Event event = {};
-    event.type = SDL_TEXTINPUT; event.text.windowID = WindowId();
-    event.text.text[0] = character;
+    event.type = SDL_EVENT_TEXT_INPUT; event.text.windowID = WindowId();
+    event.text.text = text;
     acknowledgeFrame = frame + 1;
     return Queue(event);
 }
 bool Coordinates(Command &command) {
-    SDL_Window *window = SDL_GL_GetCurrentWindow();
     if (!window) return false;
     int w = 0, h = 0, dw = 0, dh = 0;
     SDL_GetWindowSize(window, &w, &h);
-    SDL_GL_GetDrawableSize(window, &dw, &dh);
+    SDL_GetWindowSizeInPixels(window, &dw, &dh);
     const int x = command.op == Op::Move ? command.a : command.b;
     const int y = command.op == Op::Move ? command.b : command.c;
     if (dw <= 0 || dh <= 0 || x >= dw || y >= dh) return false;
@@ -286,8 +282,8 @@ bool Dispatch(Command command) {
         // Legacy menus track their pointer in OnMouseMove, not OnMouseDown.
         // Position it before the press without inventing relative camera input.
         SDL_Event motion = {};
-        motion.type = SDL_MOUSEMOTION; motion.motion.windowID = WindowId();
-        motion.motion.x = command.b; motion.motion.y = command.c;
+        motion.type = SDL_EVENT_MOUSE_MOTION; motion.motion.windowID = WindowId();
+        motion.motion.x = static_cast<float>(command.b); motion.motion.y = static_cast<float>(command.c);
         if (!Queue(motion)) return false;
     }
     if (command.op == Op::Key || command.op == Op::Click) {
@@ -298,9 +294,9 @@ bool Dispatch(Command command) {
     }
     if (command.op == Op::Move) {
         SDL_Event event = {};
-        event.type = SDL_MOUSEMOTION; event.motion.windowID = WindowId();
-        event.motion.x = command.a; event.motion.y = command.b;
-        event.motion.xrel = command.c; event.motion.yrel = command.d;
+        event.type = SDL_EVENT_MOUSE_MOTION; event.motion.windowID = WindowId();
+        event.motion.x = static_cast<float>(command.a); event.motion.y = static_cast<float>(command.b);
+        event.motion.xrel = static_cast<float>(command.c); event.motion.yrel = static_cast<float>(command.d);
         return Queue(event);
     }
     if (command.op == Op::Text) {
@@ -309,55 +305,31 @@ bool Dispatch(Command command) {
     }
     return true;
 }
+// The frame on the screen as a binary PPM. AfterFrame runs once it has been shown.
 bool Screenshot(std::string &data, int &width, int &height) {
-    SDL_Window *window = SDL_GL_GetCurrentWindow();
-    if (!window || !SDL_GL_GetCurrentContext()) return false;
-    SDL_GL_GetDrawableSize(window, &width, &height);
+    if (!window || !captureHandler) return false;
+    SDL_GetWindowSizeInPixels(window, &width, &height);
     if (width <= 0 || height <= 0 || width > 4096 || height > 4096) return false;
-    std::vector<unsigned char> pixels(static_cast<size_t>(width) * height * 3);
-    typedef void (APIENTRY *BindObject)(GLenum, GLuint);
-    const auto bindBuffer = reinterpret_cast<BindObject>(SDL_GL_GetProcAddress("glBindBuffer"));
-    const auto bindFramebuffer = reinterpret_cast<BindObject>(SDL_GL_GetProcAddress("glBindFramebuffer"));
-    GLint packBuffer = 0, readFramebuffer = 0;
-    if (bindBuffer) {
-        glGetIntegerv(GL_PIXEL_PACK_BUFFER_BINDING, &packBuffer);
-        bindBuffer(GL_PIXEL_PACK_BUFFER, 0);
-    }
-    if (bindFramebuffer) {
-        glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &readFramebuffer);
-        bindFramebuffer(GL_READ_FRAMEBUFFER, 0);
-    }
-    GLint alignment = 0, rowLength = 0, skipRows = 0, skipPixels = 0, readBuffer = 0;
-    glGetIntegerv(GL_PACK_ALIGNMENT, &alignment); glGetIntegerv(GL_PACK_ROW_LENGTH, &rowLength);
-    glGetIntegerv(GL_PACK_SKIP_ROWS, &skipRows); glGetIntegerv(GL_PACK_SKIP_PIXELS, &skipPixels);
-    glGetIntegerv(GL_READ_BUFFER, &readBuffer);
-    glPixelStorei(GL_PACK_ALIGNMENT, 1); glPixelStorei(GL_PACK_ROW_LENGTH, 0);
-    glPixelStorei(GL_PACK_SKIP_ROWS, 0); glPixelStorei(GL_PACK_SKIP_PIXELS, 0);
-    glReadBuffer(GL_BACK);
-    glReadPixels(0, 0, width, height, GL_RGB, GL_UNSIGNED_BYTE, pixels.data());
-    const GLenum error = glGetError();
-    glPixelStorei(GL_PACK_ALIGNMENT, alignment); glPixelStorei(GL_PACK_ROW_LENGTH, rowLength);
-    glPixelStorei(GL_PACK_SKIP_ROWS, skipRows); glPixelStorei(GL_PACK_SKIP_PIXELS, skipPixels);
-    glReadBuffer(readBuffer);
-    if (bindFramebuffer) bindFramebuffer(GL_READ_FRAMEBUFFER, readFramebuffer);
-    if (bindBuffer) bindBuffer(GL_PIXEL_PACK_BUFFER, packBuffer);
-    if (error != GL_NO_ERROR) return false;
+    std::vector<uint8_t> pixels; // rows from the bottom up
+    if (!captureHandler(&pixels, &width, &height)) return false;
+    const size_t row = static_cast<size_t>(width) * 3;
+    if (width <= 0 || height <= 0 || pixels.size() < row * height) return false;
     data = "P6\n" + std::to_string(width) + " " + std::to_string(height) + "\n255\n";
     for (int y = height - 1; y >= 0; --y)
-        data.append(reinterpret_cast<const char *>(pixels.data() + static_cast<size_t>(y) * width * 3), width * 3);
+        data.append(reinterpret_cast<const char *>(pixels.data() + row * y), row);
     return true;
 }
 double Finite(double value) { return std::isfinite(value) ? value : 0.0; }
 void Respond(const char *error = nullptr, bool screenshot = false) {
     int width = 0, height = 0;
-    SDL_Window *window = SDL_GL_GetCurrentWindow();
-    if (window) SDL_GL_GetDrawableSize(window, &width, &height);
+    if (window) SDL_GetWindowSizeInPixels(window, &width, &height);
     if (screenshot) {
-        width = capturedWidth; height = capturedHeight;
-        if (!captureSucceeded || capturedFrame != frame || capturedRequest != current.id ||
-            !WriteAtomic("frame.ppm", capturedPixels)) error = "screenshot_failed";
-        capturedPixels.clear();
-        captureSucceeded = false;
+        bool captured = false;
+        try {
+            std::string picture;
+            captured = Screenshot(picture, width, height) && WriteAtomic("frame.ppm", picture);
+        } catch (...) {}
+        if (!captured) error = "screenshot_failed";
     }
     std::ostringstream out;
     out.imbue(std::locale::classic());
@@ -384,7 +356,9 @@ void Respond(const char *error = nullptr, bool screenshot = false) {
 
 void SetForkHandler(ForkHandler handler) { forkHandler = handler; }
 bool Enabled() { return enabled; }
-void Init() {
+void Init(SDL_Window *gameWindow, CaptureHandler capture) {
+    window = gameWindow;
+    captureHandler = capture;
     const char *input = SDL_getenv("OPENNEOUA_AGENT_DIR");
     if (!input || !*input) return;
     if (!ResolveDirectory(input) || !LockDirectory()) {
@@ -398,8 +372,8 @@ void Init() {
         for (int i = 0; i < 4; ++i) id << std::setw(8) << static_cast<uint32_t>(random());
         session = id.str();
     } catch (...) { Shutdown(); return; }
-    if (envelopeType == static_cast<uint32_t>(-1)) envelopeType = SDL_RegisterEvents(1);
-    if (envelopeType == static_cast<uint32_t>(-1)) { Shutdown(); return; }
+    if (!envelopeType) envelopeType = SDL_RegisterEvents(1);
+    if (!envelopeType) { Shutdown(); return; }
     sequence = Sequence(); pending = held = responseDirty = false; frame = 0;
     lastRequest.clear(); cachedResponse.clear(); nextPoll = 0; completionError.clear(); envelopes.clear();
     // protocol_minor 1 adds the "status" operation; observation_schema 2 adds "net".
@@ -407,7 +381,7 @@ void Init() {
         "\",\"protocol_major\":1,\"protocol_minor\":1,\"observation_schema\":2,\"fork\":\"" OPENNEOUA_AGENT_FORK
         "\",\"revision\":\"" OPENNEOUA_AGENT_REVISION "\",\"platform\":\"" + platformName +
         "\",\"architecture\":\"" + architecture + "\",\"capture_available\":" +
-        (SDL_GL_GetCurrentWindow() ? "true" : "false") +
+        (window && captureHandler ? "true" : "false") +
         ",\"max_hold_ms\":2000,\"max_request_bytes\":4096,\"coordinates\":\"screenshot_pixels\","
         + std::string("\"operations\":[\"observe\",\"status\",\"key\",\"move\",\"click\",\"text\",\"release\"") +
         (forkHandler ? ",\"fork_create\",\"fork_step\",\"fork_observe\",\"fork_commit\",\"fork_discard\",\"fork_clone\"" : "") + "]}\n");
@@ -449,7 +423,6 @@ void BeforeEvents() {
         }
         current = Command();
         current.id = forkParsed.command.id;
-        captureSucceeded = false; capturedPixels.clear();
         completionError.clear(); appliedFrame = 0;
         pending = true;
         acknowledgeFrame = frame + 1;
@@ -474,7 +447,6 @@ void BeforeEvents() {
     }
     if (parsed.valid && parsed.command.op == Op::Release) ReleaseHeld();
     current = parsed.command;
-    captureSucceeded = false; capturedPixels.clear();
     completionError.clear(); appliedFrame = 0;
     if (current.op == Op::Observe || current.op == Op::Status || current.op == Op::Release) appliedFrame = frame + 1;
     pending = true;
@@ -482,14 +454,6 @@ void BeforeEvents() {
     if (!parsed.valid) { Respond(parsed.error.c_str()); return; }
     if (expired) { Respond("expired"); return; }
     if (!Dispatch(current)) { ReleaseHeld(); Respond("input_dispatch_failed"); }
-}
-void BeforeSwap() {
-    if (!enabled || !pending || current.op != Op::Observe) return;
-    capturedFrame = frame + 1;
-    capturedRequest = current.id;
-    captureSucceeded = false;
-    try { captureSucceeded = Screenshot(capturedPixels, capturedWidth, capturedHeight); }
-    catch (...) { capturedPixels.clear(); }
 }
 void AfterFrame(const Snapshot &snapshot) {
     if (!enabled) return;
@@ -509,26 +473,25 @@ void Shutdown() {
     if (directoryLock >= 0) { close(directoryLock); directoryLock = -1; }
 #endif
 }
-int EventFilter(void *, SDL_Event *event) {
-    if (event->type == envelopeType) {
-        if (event->user.data1 != &envelopeTag) return 0;
+bool EventFilter(void *, SDL_Event *event) {
+    if (envelopeType && event->type == envelopeType) {
+        if (event->user.data1 != &envelopeTag) return false;
         const auto found = envelopes.find(event->user.code);
-        if (found == envelopes.end()) return 0; // Canceled/flushed envelope has no dangling payload.
+        if (found == envelopes.end()) return false; // Canceled/flushed envelope has no dangling payload.
         const Envelope value = found->second;
         envelopes.erase(found);
         *event = value.event;
         if (value.agent && value.request == current.id && !appliedFrame) appliedFrame = frame + 1;
-        return 1;
+        return true;
     }
-    const bool focusLost = event->type == SDL_WINDOWEVENT &&
-        (event->window.event == SDL_WINDOWEVENT_FOCUS_LOST || event->window.event == SDL_WINDOWEVENT_CLOSE);
-    const bool physical = event->type == SDL_KEYDOWN || event->type == SDL_KEYUP || event->type == SDL_TEXTINPUT ||
-        event->type == SDL_MOUSEBUTTONDOWN || event->type == SDL_MOUSEBUTTONUP || event->type == SDL_MOUSEWHEEL ||
-        (event->type == SDL_MOUSEMOTION && (event->motion.xrel || event->motion.yrel)) ||
-        event->type == SDL_CONTROLLERBUTTONDOWN || event->type == SDL_CONTROLLERBUTTONUP ||
-        event->type == SDL_CONTROLLERAXISMOTION || event->type == SDL_JOYBUTTONDOWN || event->type == SDL_JOYBUTTONUP;
+    const bool focusLost = event->type == SDL_EVENT_WINDOW_FOCUS_LOST || event->type == SDL_EVENT_WINDOW_CLOSE_REQUESTED;
+    const bool physical = event->type == SDL_EVENT_KEY_DOWN || event->type == SDL_EVENT_KEY_UP || event->type == SDL_EVENT_TEXT_INPUT ||
+        event->type == SDL_EVENT_MOUSE_BUTTON_DOWN || event->type == SDL_EVENT_MOUSE_BUTTON_UP || event->type == SDL_EVENT_MOUSE_WHEEL ||
+        (event->type == SDL_EVENT_MOUSE_MOTION && (event->motion.xrel != 0 || event->motion.yrel != 0)) ||
+        event->type == SDL_EVENT_GAMEPAD_BUTTON_DOWN || event->type == SDL_EVENT_GAMEPAD_BUTTON_UP ||
+        event->type == SDL_EVENT_GAMEPAD_AXIS_MOTION || event->type == SDL_EVENT_JOYSTICK_BUTTON_DOWN || event->type == SDL_EVENT_JOYSTICK_BUTTON_UP;
     if (!enabled || !pending || (!focusLost && !physical) || current.op == Op::Observe ||
-        current.op == Op::Status) return 1;
+        current.op == Op::Status) return true;
     completionError = focusLost ? "focus_lost" : "human_override";
     DiscardQueuedAgentEvents();
     acknowledgeFrame = frame + 1;
@@ -537,6 +500,6 @@ int EventFilter(void *, SDL_Event *event) {
         *event = heldCommand.op == Op::Key ? KeyEvent(heldCommand, false) : ButtonEvent(heldCommand, false);
         held = false; hold.Stop();
     } else ReleaseHeld();
-    return 1;
+    return true;
 }
 } // namespace Agent
