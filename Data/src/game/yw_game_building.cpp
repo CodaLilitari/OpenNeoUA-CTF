@@ -22,7 +22,6 @@
 #include <map>
 #include <set>
 #include "common/env.h"
-#include "world/build_complete.h"
 #include "common/includes.h"
 #include "game/yw_internal.h"
 #include "game/yw.h"
@@ -416,10 +415,10 @@ void NC_STACK_ypaworld::DestroyUnitsCoveredByBuilding(cellArea *cell, uint8_t bu
         return false;
     };
 
-    // In a network game only this process's own units: every process that
-    // accepted the building's STARTBUILD completes it here too, and a unit's
-    // owner sends the UAMSG_DEAD the others apply
-    // (World::BuildComplete::DestroysCoveredUnit).
+    // In a network game every player finishes this building on his own copy of
+    // the world, the builder first. Everybody destroys only his own units here
+    // and tells the others (UAMSG_DEAD). Otherwise a player whose copy finishes
+    // later destroys the new building's guns, which the builder has sent already.
     const int localOwner = _userRobo ? _userRobo->_owner : -1;
 
     // Snapshot/safe iterator is required because ModifyEnergy may immediately
@@ -431,7 +430,7 @@ void NC_STACK_ypaworld::DestroyUnitsCoveredByBuilding(cellArea *cell, uint8_t bu
              unit->_bact_type == BACT_TYPES_MISSLE )
             continue;
 
-        if ( !World::BuildComplete::DestroysCoveredUnit(_isNetGame, unit->_owner, localOwner) )
+        if ( _isNetGame && unit->_owner != localOwner )
             continue;
 
         bool covered = pointCovered(unit->_position);

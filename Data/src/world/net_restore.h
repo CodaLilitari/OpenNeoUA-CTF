@@ -6,43 +6,6 @@
 
 namespace World { namespace NetRestore {
 
-template<class Record>
-class SnapshotWriter
-{
-public:
-    SnapshotWriter(Record *records, std::size_t capacity)
-        : records_(records), capacity_(capacity) {}
-
-    bool Append(const Record &record)
-    {
-        if (!records_ || failed_ || finished_ || capacity_ < 2 || count_ >= capacity_ - 1)
-        {
-            failed_ = true;
-            return false;
-        }
-        records_[count_++] = record;
-        return true;
-    }
-
-    bool Finish()
-    {
-        if (failed_ || finished_ || count_ == 0 || count_ >= capacity_)
-            return false;
-        records_[count_++].type = 0;
-        finished_ = true;
-        return true;
-    }
-
-    std::size_t Count() const { return count_; }
-
-private:
-    Record *records_;
-    std::size_t capacity_;
-    std::size_t count_ = 0;
-    bool failed_ = false;
-    bool finished_ = false;
-};
-
 struct Step
 {
     std::size_t parent = 0;

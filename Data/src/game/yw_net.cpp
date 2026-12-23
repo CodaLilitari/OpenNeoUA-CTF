@@ -764,51 +764,49 @@ void yw_netSendUpdate(NC_STACK_ypaworld *yw, uint8_t owner, const char *recvID)
         return;
     }
 
-    World::NetRestore::SnapshotWriter<vhclUpdData> writer(
-        updinf.data, sizeof(updinf.data) / sizeof(updinf.data[0]));
-    const auto append = [&](uint8_t type, NC_STACK_ypabact *bact)
-    {
-        vhclUpdData record;
-        NetMsgClear(record);
-        yw_netAddVhclUpdData(&record, type, bact);
-        return writer.Append(record);
-    };
-    const auto buildSnapshot = [&]()
-    {
-        if (!append(1, bhost))
-            return false;
-        for (NC_STACK_ypamissile *miss : bhost->_missiles_list)
-            if (!append(4, miss))
-                return false;
+    // One record stays free for the end mark.
+    const int maxUnits = sizeof(updinf.data) / sizeof(updinf.data[0]) - 1;
+    int numb = 0;
 
-        for (NC_STACK_ypabact *commander : bhost->_kidList)
+    const auto add = [&](uint8_t type, NC_STACK_ypabact *bact)
+    {
+        if ( numb < maxUnits )
+            yw_netAddVhclUpdData(&updinf.data[numb], type, bact);
+        numb++;
+    };
+
+    add(1, bhost);
+
+    for(NC_STACK_ypamissile* &miss : bhost->_missiles_list )
+        add(4, miss);
+
+    for(NC_STACK_ypabact* &comnd : bhost->_kidList)
+    {
+        NC_STACK_ypagun *gn = dynamic_cast<NC_STACK_ypagun *>(comnd);
+        add(gn && gn->IsRoboGun() ? 5 : 2, comnd);
+
+        for(NC_STACK_ypamissile* &miss : comnd->_missiles_list)
+            add(4, miss);
+
+        for(NC_STACK_ypabact* &slv : comnd->_kidList)
         {
-            NC_STACK_ypagun *gun = dynamic_cast<NC_STACK_ypagun *>(commander);
-            if (!append(gun && gun->IsRoboGun() ? 5 : 2, commander))
-                return false;
-            for (NC_STACK_ypamissile *miss : commander->_missiles_list)
-                if (!append(4, miss))
-                    return false;
-            for (NC_STACK_ypabact *slave : commander->_kidList)
-            {
-                if (!append(3, slave))
-                    return false;
-                for (NC_STACK_ypamissile *miss : slave->_missiles_list)
-                    if (!append(4, miss))
-                        return false;
-            }
-        }
-        return writer.Finish();
-    };
+            add(3, slv);
 
-    if (!buildSnapshot())
+            for(NC_STACK_ypamissile* &miss : slv->_missiles_list)
+                add(4, miss);
+        }
+    }
+
+    if ( numb > maxUnits )
     {
-        // A partial replacement would silently discard the omitted units.
-        log_netlog("UPD: Snapshot exceeds capacity; complete update not sent\n");
+        // The receiver drops every unit that is missing in here.
+        log_netlog("UPD: %d units do not fit into an update; not sent\n", numb);
         return;
     }
 
-    const std::size_t numb = writer.Count();
+    updinf.data[numb].type = 0;
+    numb++;
+
     updinf.owner = owner;
     updinf.sz = ((char *)&updinf.data[numb] - (char *)&updinf);
 

@@ -58,31 +58,4 @@ int main()
     REQUIRE(!World::NetRestore::BuildPlan(four, 6, 2, plan));
     REQUIRE(!World::NetRestore::BuildPlan<Record>(nullptr, 4, 2, plan));
     REQUIRE(!World::NetRestore::BuildPlan(snapshot, 1025, 2, plan));
-
-    // Model nested send traversal: a host's missiles, commanders, their
-    // missiles, slaves and slave missiles must all share one reserved limit.
-    const std::vector<std::vector<int>> groups = {
-        {1,4,4,4,4,4,4,4,4}, {2,4,4,4}, {3,4,4,4}, {2,3,4}
-    };
-    for (std::size_t capacity : {2u, 8u, 12u, 16u})
-    {
-        Record guarded[18];
-        for (auto &record : guarded) record = {99, 999};
-        World::NetRestore::SnapshotWriter<Record> writer(guarded + 1, capacity);
-        uint32_t id = 1;
-        bool overflow = false;
-        for (const auto &group : groups)
-            for (int type : group)
-                if (!writer.Append({type, id++})) overflow = true;
-        REQUIRE(overflow && !writer.Finish());
-        REQUIRE(writer.Count() == capacity - 1);
-        REQUIRE(guarded[0].type == 99 && guarded[capacity + 1].type == 99);
-        REQUIRE(guarded[capacity].type == 99); // reserved terminator not overwritten
-    }
-    Record complete[6] = {};
-    World::NetRestore::SnapshotWriter<Record> writer(complete, 6);
-    for (int i = 0; i < 5; ++i) REQUIRE(writer.Append(four[i]));
-    REQUIRE(writer.Finish() && writer.Count() == 6 && complete[5].type == 0);
-    REQUIRE(World::NetRestore::BuildPlan(complete, writer.Count(), 4, plan));
-    REQUIRE(!writer.Finish());
 }
