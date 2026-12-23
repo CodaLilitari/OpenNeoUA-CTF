@@ -1281,7 +1281,7 @@ void UserData::yw_netcleanup()
     netProblemCountDown = 0;
     takTime = 0;
     noSent = false;
-    FreeFraction = (World::OWNER_GHOR_BIT | World::OWNER_MYKO_BIT | World::OWNER_TAER_BIT);
+    FreeFraction = World::NetFactions::Mask & ~World::OWNER_RESIST_BIT;
     SelectedFraction = World::OWNER_RESIST_BIT;
     remoteMode = false;
 

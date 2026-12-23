@@ -220,3 +220,10 @@
 3386 = Taerkasten
 3387 = Black Sect
 3388 = Ghorkov
+3389 = Could not join the game at %s
+3390 = There is no such address.
+3391 = No answer. Is the game open, and does UDP port 61234 reach it?
+3392 = The game is full or has started.
+3393 = Your name is taken there.
+3394 = The host has another version of the game.
+3395 = The connection broke off.
