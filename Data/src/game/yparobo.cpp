@@ -445,6 +445,7 @@ void NC_STACK_yparobo::InitForce(NC_STACK_ypabact *unit)
         newUnit->_gid |= newUnit->_owner << 24;
 
         uamessage_newVhcl nvMsg;
+        NetMsgClear(nvMsg);
         nvMsg.msgID = UAMSG_NEWVHCL;
         nvMsg.owner = newUnit->_owner;
         nvMsg.pos = newUnit->_position;
@@ -764,6 +765,7 @@ void NC_STACK_yparobo::doBeamUpdate(int a2)
         if ( _world->_isNetGame )
         {
             uamessage_endBeam ebMsg;
+            NetMsgClear(ebMsg);
             ebMsg.msgID = UAMSG_ENDBEAM;
             ebMsg.owner = _owner;
             ebMsg.id = _gid;

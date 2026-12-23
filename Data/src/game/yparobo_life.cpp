@@ -433,6 +433,7 @@ void NC_STACK_yparobo::Die()
     int a4 = getBACT_yourLastSeconds();
 
     uamessage_hostDie hdMsg;
+    NetMsgClear(hdMsg);
 
     if ( !(_status_flg & BACT_STFLAG_DEATH1) )
     {

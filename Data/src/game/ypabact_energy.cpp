@@ -435,6 +435,7 @@ void NC_STACK_ypabact::ModifyEnergy(bact_arg84 *arg)
     if ( isNetGame && friendlyFire == false )
     {
         uamessage_vhclEnergy vhclEnrgy;
+        NetMsgClear(vhclEnrgy);
         vhclEnrgy.msgID = UAMSG_VHCLENERGY;
         vhclEnrgy.owner = _owner;
         vhclEnrgy.id = _gid;
@@ -782,6 +783,7 @@ bool NC_STACK_ypabact::CollectPlasmaFrom(NC_STACK_ypabact *source)
     if ( _world->_isNetGame )
     {
         uamessage_endPlasma epMsg;
+        NetMsgClear(epMsg);
         epMsg.msgID = UAMSG_ENDPLASMA;
         epMsg.owner = source->_owner;
         epMsg.id = source->_gid;

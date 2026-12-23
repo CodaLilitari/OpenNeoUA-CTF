@@ -227,6 +227,9 @@ public:
     void ypabact_func65__sub0();
 
     bool IsPlayerRobo() const;
+    void SetBotControlled(bool bot) { _botControlled = bot; }
+    bool IsBotControlled() const { return _botControlled; }
+    bool UsesAIControl() const override { return IsBotControlled() || !getBACT_inputting(); }
     bool IsPlayerRoboAIBehavior() const;
     bool IsPlayerRoboAIBehaviorMoveActive() const;
     bool GetPlayerRoboAIBehaviorMoveTarget(vec3d *target) const;
@@ -250,6 +253,9 @@ protected:
     void buildReconnoitre();
     void buildSupport(update_msg *arg);
 
+    // ypaworld_func148 for this station; in a network game a building it
+    // starts is broadcast (UAMSG_STARTBUILD), so every peer starts it too.
+    bool StartBuilding(int buildingID, const Common::Point &cell);
     void buildRadar(update_msg *arg);
     void buildPower(update_msg *arg);
     void buildSafe(update_msg *arg);
@@ -474,6 +480,7 @@ public:
     vec3d _roboBeamPos;
     int _roboBeamFXTime;
 
+    bool _botControlled = false;
     bool _playerRoboAIBehavior;
     bool _playerRoboAIBehaviorMoveActive;
     int _playerRoboAIBehaviorTargetCellID;

@@ -359,6 +359,8 @@ enum OPENUA_STRING
     OUA_ABILITY_CAST_HERE,
     OUA_ABILITY_DARK_SECTOR,
     OUA_ABILITY_COOLDOWN,
+    // Six-faction fork. Appended to preserve existing IDs.
+    OUA_NET_SAVE_DISABLED,
     OUA_STRING_MAX
 };
 

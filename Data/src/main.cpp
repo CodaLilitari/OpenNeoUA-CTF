@@ -58,6 +58,11 @@
 #endif
 
 #include "common/crashdiag.h"
+#include "agent/bridge.h"
+#include "game/yw_bot.h"
+#include "game/yw_fork.h"
+#include "game/yw_netauto.h"
+#include "game/yw_netobserve.h"
 
 namespace
 {
@@ -848,6 +853,45 @@ static void ResolveStartupWorkingDir(int argc, char *argv[])
         SetWorkingDir("..");
 }
 
+// The fork's per-frame work: the state for the agent interface, the bot of this
+// process and the scripted lobby.
+static void AfterGameFrame()
+{
+    Agent::Snapshot snapshot;
+    snapshot.screen = GameScreenMode == GAME_SCREEN_MODE_MENU ? "menu" :
+        GameScreenMode == GAME_SCREEN_MODE_GAME ? "game" :
+        GameScreenMode == GAME_SCREEN_MODE_REPLAY ? "replay" : "unknown";
+    if ( GameScreenMode == GAME_SCREEN_MODE_GAME && ypaworld )
+    {
+        snapshot.level = ypaworld->GetLevelInfo().LevelID;
+        snapshot.owner = ypaworld->GetPlayerOwner();
+        const auto *unit = ypaworld->_userUnit;
+        if ( unit && unit->_owner == snapshot.owner )
+        {
+            snapshot.localUnit = true;
+            snapshot.unitId = unit->_gid;
+            snapshot.prototype = unit->_vehicleID;
+            snapshot.unitOwner = unit->_owner;
+            snapshot.energy = unit->_energy;
+            snapshot.x = unit->_position.x;
+            snapshot.y = unit->_position.y;
+            snapshot.z = unit->_position.z;
+        }
+        const auto *host = ypaworld->_userRobo;
+        if ( host && host->_owner == snapshot.owner )
+        {
+            snapshot.localHost = true;
+            snapshot.hostEnergy = host->_energy;
+        }
+    }
+    if ( Agent::Enabled() )
+        NetObserve::Fill(ypaworld, snapshot.net);
+    Agent::AfterFrame(snapshot);
+    BotRuntime::Tick(ypaworld);
+    NetAuto::Tick(ypaworld);
+    Agent::BeforeEvents();
+}
+
 int main(int argc, char *argv[])
 {
     const int dumpWriter = CrashDiag::RunDumpWriter(argc, argv);
@@ -924,11 +968,24 @@ int main(int argc, char *argv[])
     ypaworld->LoadGuiFonts();
     ypaworld->CreateNewGuiElements();
 
-    while ( ProcessNextFrame() && !System::ProcessEvents() )
+    ForkBridge::RegisterAgentHandler(ypaworld);
+    Agent::Init();
+    BotRuntime::InitFromCmdLine();
+    NetAuto::InitFromCmdLine(); // -net-* lobby flags; after -bot, whose faction is their default
+    System::EventsAddHandler(Agent::EventFilter, true);
+    while ( ProcessNextFrame() )
     {
+        AfterGameFrame();
+        if ( System::ProcessEvents() )
+            break;
         System::Frames.SetIdleFrameRateLimit(IdleFrameRateLimit());
         System::Frames.EndFrame();
     }
+    NetAuto::Shutdown();
+    BotRuntime::Shutdown();
+    Agent::Shutdown();
+    System::ProcessEvents(); // Dispatch automatic releases before input is destroyed.
+    System::EventsDeleteHandler(Agent::EventFilter);
 
     CrashDiag::DisarmWatchdog();
     CrashDiag::SetPhase("Shutdown");

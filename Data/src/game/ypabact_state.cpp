@@ -467,6 +467,7 @@ void NC_STACK_ypabact::ypabact_func123(update_msg *upd)
 void NC_STACK_ypabact::setBACT_viewer(bool vwr)
 {
     uamessage_viewer viewMsg;
+    NetMsgClear(viewMsg);
 
     if ( !vwr )
         ResetAlternativeView();

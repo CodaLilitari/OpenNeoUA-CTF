@@ -61,6 +61,16 @@ void sub_47C1EC(NC_STACK_ypaworld *yw, TMapGem *gemProt, int *a3, int *a4)
         *a4 = gemProt->NwBprotoNum4;
         break;
 
+    case 2:
+        *a3 = gemProt->NwVprotoNum6;
+        *a4 = gemProt->NwBprotoNum6;
+        break;
+
+    case 5:
+        *a3 = gemProt->NwVprotoNum5;
+        *a4 = gemProt->NwBprotoNum5;
+        break;
+
     default:
         *a3 = 0;
         *a4 = 0;
@@ -111,6 +121,7 @@ void sub_47C29C(NC_STACK_ypaworld *yw, cellArea *cell, int a3)
     if ( yw->_isNetGame && yw->_netExclusiveGem )
     {
         uamessage_upgrade upMsg;
+        NetMsgClear(upMsg);
         upMsg.msgID = UAMSG_UPGRADE;
         upMsg.owner = yw->_GameShell->netPlayerOwner;
         upMsg.enable = 1;
@@ -150,6 +161,7 @@ void ypaworld_func129__sub1(NC_STACK_ypaworld *yw, cellArea *cell, int a3)
     if ( yw->_isNetGame )
     {
         uamessage_upgrade upMsg;
+        NetMsgClear(upMsg);
         upMsg.msgID = UAMSG_UPGRADE;
         upMsg.owner = yw->_GameShell->netPlayerOwner;
         upMsg.enable = 0;

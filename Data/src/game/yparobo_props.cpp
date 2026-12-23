@@ -115,6 +115,7 @@ void NC_STACK_yparobo::DeadTimeUpdate(update_msg *arg)
         if ( _world->_isNetGame )
         {
             uamessage_startPlasma sbMsg;
+            NetMsgClear(sbMsg);
             sbMsg.msgID = UAMSG_STARTPLASMA;
             sbMsg.owner = _owner;
             sbMsg.scale = 0.75;

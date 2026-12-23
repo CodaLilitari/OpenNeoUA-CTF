@@ -634,6 +634,7 @@ void NC_STACK_yparobo::checkCommander()
                     if ( enemy )
                     {
                         uamessage_logmsg logMsg;
+                        NetMsgClear(logMsg);
                         logMsg.msgID = UAMSG_LOGMSG;
                         logMsg.owner = _owner;
                         logMsg.sender = enemy->_gid;

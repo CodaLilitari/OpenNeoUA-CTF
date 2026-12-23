@@ -20,6 +20,7 @@
 #include <limits>
 #include "game/yparobo_internal.h"
 #include "game/host_ai_timing.h"
+#include "world/net_bot.h"
 
 namespace {
 // Count allied commanders (including the one currently occupying the dock)
@@ -1058,7 +1059,12 @@ void NC_STACK_yparobo::AI_layer3(update_msg *arg)
         {
             checkCollisions(arg->frameTime * 0.001);
 
-            if ( IsPlayerRobo() )
+            // A bot-driven station (BotRuntime) is marked PLAYERROBO as the
+            // local station but has no human driver: World::NetBot::
+            // StationUsesNativeAI routes it to the native AI below.
+            const bool nativeAI = World::NetBot::StationUsesNativeAI(IsPlayerRobo(), IsBotControlled());
+
+            if ( !nativeAI )
             {
                 if ( !UpdatePlayerMobileMove(arg) && !UpdatePlayerRoboIdleMotion(arg) )
                     wallow(arg);
@@ -1070,13 +1076,13 @@ void NC_STACK_yparobo::AI_layer3(update_msg *arg)
                 AI_doMove(arg);
             }
 
-            if ( IsPlayerRobo() )
+            if ( !nativeAI )
             {
                 searchEnemyRobo();
                 usersRoboEnergyCheck();
             }
 
-            if ( !IsPlayerRobo() )
+            if ( nativeAI )
             {
                 AI_checkWorld(arg);
                 AI_doWish(arg);
@@ -1088,7 +1094,7 @@ void NC_STACK_yparobo::AI_layer3(update_msg *arg)
 
             checkDanger();
 
-            if ( _roboState & ROBOSTATE_DANGER && !IsPlayerRobo() )
+            if ( _roboState & ROBOSTATE_DANGER && nativeAI )
                 AI_solveTrouble(arg);
         }
     }

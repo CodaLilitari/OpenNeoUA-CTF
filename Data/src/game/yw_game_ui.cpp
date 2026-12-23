@@ -1190,6 +1190,7 @@ SDL_Color yw_GetFactionSelectionColor(NC_STACK_ypaworld *yw)
 void NC_STACK_ypaworld::NetSendExitMsg(uint8_t normExit)
 {
     uamessage_exit exMsg;
+    NetMsgClear(exMsg);
     exMsg.msgID = UAMSG_EXIT;
     exMsg.owner = _GameShell->netPlayerOwner;
     exMsg.norm = normExit;

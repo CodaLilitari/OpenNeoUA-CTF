@@ -7,6 +7,8 @@
 #include "platform/network.h"
 #include "gui/lstvw.h"
 #include "netlib/zndNet.h"
+#include "netlib/enet_znd.h"
+#include "netlib/connfail.h"
 
 
 struct ProviderStruct
@@ -216,6 +218,7 @@ protected:
     };
 
     void _clear();
+    void ClearConnectionState();
 
     void ReloadUsersList();
     void ReloadSessionsList();
@@ -235,8 +238,9 @@ public:
     ZNDNet::ZNDClient *zcli;
     ZNDNet::ZNDSingle *zhost;
     ZNDNet::ZNDNet    *zcon;
+    ZNDNet::ZNDEnet   *zenet = nullptr; // ENet cutover (OPENNEOUA_TRANSPORT=enet)
     bool _hasLobby;
-    uint64_t    _myID;
+    uint64_t    _myID = 0;
     std::string _myName;
     ZNDNet::UserInfoVect _rawUsers;
     int32_t _myIndex = -1;
@@ -245,6 +249,7 @@ public:
     uint32_t _nextSessionsGet;
     uint64_t _sesID;
     std::string _sesName;
+    int _connectFailure = ZNDNet::CONNFAIL_NONE; // why the last Connect() failed (netlib/connfail.h)
     std::string version_ident;
     int version_check;
     std::vector<uint8_t> broadcastBuff;

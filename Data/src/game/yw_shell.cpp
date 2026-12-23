@@ -1,3 +1,4 @@
+#include "world/net_factions.h"
 // Game shell core: input binding order, shell init/deinit, background, open/close,
 // per-frame shell processing, info messages, GUI settings and fonts.
 // Screen controls are created in yw_shell_ui_options.cpp and yw_shell_ui_screens.cpp;
@@ -24,6 +25,7 @@
 #include "platform/windp.h"
 #include "platform/wav.h"
 #include "game/yw_net.h"
+#include "world/net_lobby.h"
 #include "gui/uacommon.h"
 #include "gui/root.h"
 #include "gui/uamsgbox.h"
@@ -297,7 +299,8 @@ bool NC_STACK_ypaworld::InitGameShell(UserData *usr)
 
         if ( usr->isHost )
         {
-            usr->lobbyPlayers[ _netDriver->GetMyIndex() ].Ready = true;
+            if ( UserData::TNetPlayerLobbyData *row = World::NetLobby::RowAt(usr->lobbyPlayers, _netDriver->GetMyIndex()) )
+                row->Ready = true;
             usr->rdyStart = true;
             usr->netSelMode = UserData::NETSCREEN_CHOOSE_MAP;
         }
@@ -307,7 +310,8 @@ bool NC_STACK_ypaworld::InitGameShell(UserData *usr)
         }
 
         for(uint32_t i = 0; i < _netDriver->GetPlayerCount(); i++)
-            _GameShell->lobbyPlayers[i].Name = _netDriver->GetPlayerName(i);
+            if ( UserData::TNetPlayerLobbyData *row = World::NetLobby::RowAt(_GameShell->lobbyPlayers, i) )
+                row->Name = _netDriver->GetPlayerName(i);
 
         usr->update_time_norm = 400;
         usr->flush_time_norm = 400;
@@ -897,7 +901,7 @@ bool NC_STACK_ypaworld::OpenGameShell()
     {
         _GameShell->GameShellUiOpenNetwork();
         _GameShell->p_YW->_isNetGame = true;
-        _GameShell->FreeFraction = (World::OWNER_GHOR_BIT | World::OWNER_MYKO_BIT | World::OWNER_TAER_BIT);
+        _GameShell->FreeFraction = World::NetFactions::Mask & ~World::OWNER_RESIST_BIT;
         _GameShell->SelectedFraction = World::OWNER_RESIST_BIT;
     }
     else
@@ -1162,12 +1166,10 @@ void NC_STACK_ypaworld::ProcessGameShell()
 
     if ( _isNetGame )
     {
-        _netFlushTimer -= _GameShell->DTime;
-        if ( _netFlushTimer <= 0 )
+        _netTick.SetTickMs(100);
+        if ( _netTick.Advance(_GameShell->DTime) > 0 )
         {
             _netDriver->FlushBroadcastBuffer();
-
-            _netFlushTimer = 100;
         }
     }
 

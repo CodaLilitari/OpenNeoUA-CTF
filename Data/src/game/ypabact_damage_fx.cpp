@@ -318,6 +318,7 @@ void NC_STACK_ypabact::ChangeSectorEnergy(yw_arg129 *arg)
     if ( _world->_isNetGame )
     {
         uamessage_sectorEnergy seMsg;
+        NetMsgClear(seMsg);
         seMsg.msgID = UAMSG_SECTORENERGY;
         seMsg.owner = _owner;
         seMsg.pos = arg->pos;
@@ -458,6 +459,7 @@ void NC_STACK_ypabact::DeadTimeUpdate(update_msg *arg)
                 if ( _world->_isNetGame )
                 {
                     uamessage_startPlasma splMsg;
+                    NetMsgClear(splMsg);
                     splMsg.msgID = UAMSG_STARTPLASMA;
                     splMsg.owner = _owner;
                     splMsg.scale = 0.75;

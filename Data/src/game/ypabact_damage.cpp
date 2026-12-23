@@ -283,6 +283,7 @@ void NC_STACK_ypabact::Die()
     int maxx = _world->getYW_mapSizeX();
 
     uamessage_dead deadMsg;
+    NetMsgClear(deadMsg);
     deadMsg.msgID = UAMSG_DEAD;
     deadMsg.owner = _owner;
     deadMsg.id = _gid;

@@ -16,6 +16,7 @@
 #include "platform/windp.h"
 #include "fmtlib/printf.h"
 #include "system/inivals.h"
+#include "world/net_factions.h"
 
 
 bool NC_STACK_ypaworld::yw_NetSetHostStations(const std::vector<MapRobo> &Robos)
@@ -42,6 +43,10 @@ bool NC_STACK_ypaworld::yw_NetSetHostStations(const std::vector<MapRobo> &Robos)
             return false;
         }
 
+        UserData::TNetPlayerLobbyData *row = yw_netLobbyRow(_GameShell, plData.Index);
+        if ( !row )
+            return false;
+
         int selFraction;
 
         if ( plData.IsItMe() )
@@ -50,7 +55,7 @@ bool NC_STACK_ypaworld::yw_NetSetHostStations(const std::vector<MapRobo> &Robos)
         }
         else
         {
-            selFraction = _GameShell->lobbyPlayers[plData.Index].NetFraction;
+            selFraction = row->NetFraction;
         }
 
         if ( selFraction == 0 )
@@ -59,26 +64,15 @@ bool NC_STACK_ypaworld::yw_NetSetHostStations(const std::vector<MapRobo> &Robos)
             return false;
         }
 
-        switch ( selFraction )
+        owner = World::NetFactions::OwnerOf(selFraction);
+        if ( owner < 0 || (_levelInfo.OwnerMask & (1u << owner)) )
         {
-        case World::OWNER_RESIST_BIT:
-            owner = 1;
-            break;
-        case World::OWNER_GHOR_BIT:
-            owner = 6;
-            break;
-        case World::OWNER_MYKO_BIT:
-            owner = 3;
-            break;
-        case World::OWNER_TAER_BIT:
-            owner = 4;
-            break;
-        default:
-            break;
+            log_netlog("Invalid or duplicate multiplayer faction %d\n", selFraction);
+            return false;
         }
 
         selHost = nullptr;
-        _GameShell->lobbyPlayers[plData.Index].Owner = owner;
+        row->Owner = owner;
 
         for ( const MapRobo &host: Robos )
         {
@@ -112,22 +106,12 @@ bool NC_STACK_ypaworld::yw_NetSetHostStations(const std::vector<MapRobo> &Robos)
             log_netlog("Warning: Robo placed without y-correction\n");
 
         ypaworld_arg146 arg146;
-        switch ( selFraction )
+        arg146.vehicle_id = World::NetFactions::HostVehicle(owner, selHost->VhclID);
+        if ( arg146.vehicle_id <= 0 || (size_t)arg146.vehicle_id >= _vhclProtos.size() ||
+             _vhclProtos[arg146.vehicle_id].model_id != BACT_TYPES_ROBO )
         {
-        case World::OWNER_RESIST_BIT:
-            arg146.vehicle_id = 56;
-            break;
-        case World::OWNER_GHOR_BIT:
-            arg146.vehicle_id = 57;
-            break;
-        case World::OWNER_MYKO_BIT:
-            arg146.vehicle_id = 58;
-            break;
-        case World::OWNER_TAER_BIT:
-            arg146.vehicle_id = 60;
-            break;
-        default:
-            break;
+            log_netlog("Invalid multiplayer host station %d for owner %d\n", arg146.vehicle_id, owner);
+            return false;
         }
         arg146.pos = place;
 
@@ -246,7 +230,7 @@ size_t NC_STACK_ypaworld::ypaworld_func179(yw_arg161 *arg)
     {
         pl.Msg.clear();
         pl.IsTrouble = false;
-        pl.UpdateCountDown = 0;
+        pl.Update = World::NetUpdate::PeerGate();
     }
 
     for (UserData::TNetPlayerData &pl : _GameShell->netPlayers)
@@ -284,6 +268,7 @@ size_t NC_STACK_ypaworld::ypaworld_func179(yw_arg161 *arg)
     if ( fndHost )
     {
         uamessage_syncgame syncMsg;
+        NetMsgClear(syncMsg);
         syncMsg.owner = _GameShell->netPlayerOwner;
         syncMsg.msgID = UAMSG_SYNCGM;
         syncMsg.hostID = fndHost->_gid;
@@ -360,6 +345,7 @@ void yw_NetHandleProblems(NC_STACK_ypaworld *yw)
             if ( usr->isHost )
             {
                 uamessage_endproblem eProblm;
+                NetMsgClear(eProblm);
                 eProblm.owner = usr->netPlayerOwner;
                 eProblm.msgID = UAMSG_ENDPROBLEM;
                 eProblm.solved = 3;
@@ -445,6 +431,7 @@ int yw_NetCheckPlayers(NC_STACK_ypaworld *yw)
                         if ( usr->isHost )
                         {
                             uamessage_kick msgKk;
+                            NetMsgClear(msgKk);
                             msgKk.owner = plr->Owner;
                             msgKk.msgID = UAMSG_KICK;
                             std::snprintf(msgKk.text, sizeof(msgKk.text), "%s", plr->Name.c_str());
@@ -561,6 +548,7 @@ int yw_NetCheckPlayersInGame(NC_STACK_ypaworld *yw)
         if ( yw->_netStartTimer <= 0 && usr->isHost )
         {
             uamessage_kick msgKk;
+            NetMsgClear(msgKk);
             std::snprintf(msgKk.text, sizeof(msgKk.text), "%s", pl->Name.c_str());
             msgKk.msgID = UAMSG_KICK;
             msgKk.owner = pl->Owner;
@@ -626,6 +614,7 @@ void yw_NetCheckPing(NC_STACK_ypaworld *yw)
             usr->latencyCheck = 2000;
 
         uamessage_ping rPing;
+        NetMsgClear(rPing);
         rPing.owner = usr->netPlayerOwner;
         rPing.msgID = UAMSG_REQPING;
         rPing.timestamp = yw->_timeStamp;

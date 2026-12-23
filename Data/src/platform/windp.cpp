@@ -1,3 +1,6 @@
+#include "world/net_factions.h"
+#include "world/net_protocol.h"
+#include "world/net_lobby.h"
 // Multiplayer provider layer (sessions, players, messages) used by the network game.
 #include <inttypes.h>
 #include <stdio.h>
@@ -5,13 +8,12 @@
 #include <string.h>
 #include "common/includes.h"
 #include "system/inpt.h"
+#include <cstdlib>
 #include "platform/windp.h"
 #include "gui/button.h"
 #include "game/yw_net.h"
 #include "system/inivals.h"
 #include "locale/locale.h"
-
-const char *SERV_STR = "UA:SOURCE TEST NETWORK";
 
 size_t NC_STACK_windp::Init(IDVList &stak)
 {
@@ -36,16 +38,9 @@ void NC_STACK_windp::_clear()
     for(int i = 0; i < MAX_PROVIDERS; i++)
         providers[i].clear();
 
-    connType = 0;
+    ClearConnectionState();
 
-    _hasLobby = false;
     _myName = "";
-
-    _nextUsersGet = 0;
-    _nextSessionsGet = 0;
-
-    _sesID = 0;
-    _sesName = "";
 
     version_ident = "";
     version_check = 0;
@@ -57,6 +52,27 @@ void NC_STACK_windp::_clear()
     zcli = nullptr;
     zhost = nullptr;
     zcon = nullptr;
+    zenet = nullptr;
+}
+
+// Everything a connection leaves behind besides the transport objects. After
+// Reset() the provider has no connection: connType 0 makes IsConnected,
+// IsJoined, Connect and Host refuse instead of dereferencing a transport that
+// was deleted, and the next session starts without the old roster, ids,
+// session or queued broadcast bytes. The requested callsign (_myName) stays.
+void NC_STACK_windp::ClearConnectionState()
+{
+    connType = 0;
+    _hasLobby = false;
+    _myID = 0;
+    _myIndex = -1;
+    _rawUsers.clear();
+    _rawSessions.clear();
+    _nextUsersGet = 0;
+    _nextSessionsGet = 0;
+    _sesID = 0;
+    _sesName.clear();
+    broadcastBuff_off = 0;
 }
 
 bool NC_STACK_windp::init()
@@ -87,16 +103,35 @@ size_t NC_STACK_windp::Deinit()
 
 size_t NC_STACK_windp::SetMode(bool hosting)
 {
+    // A transport left over from an earlier session would leak with its
+    // threads (and, for a host, keep the port bound).
+    if (zcon)
+        Reset(nullptr);
+
     if (hosting)
     {
         connType = 1;
-        zhost = new ZNDNet::ZNDSingle(SERV_STR);
+        const char *transportEnv = std::getenv("OPENNEOUA_TRANSPORT");
+        if (transportEnv && std::string(transportEnv) == "enet")
+        {
+            zenet = new ZNDNet::ZNDEnet(World::NetProtocol::ServiceId);
+            zcon = zenet;
+            return 1;
+        }
+        zhost = new ZNDNet::ZNDSingle(World::NetProtocol::ServiceId);
         zcon = zhost;
     }
     else
     {
         connType = 2;
-        zcli = new ZNDNet::ZNDClient(SERV_STR);
+        const char *transportEnv = std::getenv("OPENNEOUA_TRANSPORT");
+        if (transportEnv && std::string(transportEnv) == "enet")
+        {
+            zenet = new ZNDNet::ZNDEnet(World::NetProtocol::ServiceId);
+            zcon = zenet;
+            return 1;
+        }
+        zcli = new ZNDNet::ZNDClient(World::NetProtocol::ServiceId);
         zcon = zcli;
     }
     return 1;
@@ -119,14 +154,20 @@ std::string NC_STACK_windp::GetMyName()
 
 bool NC_STACK_windp::Connect(const std::string &connString)
 {
-    if (connType != 2)
+    if (connType != 2 || (!zenet && !zcli))
         return false;
 
     IPaddress server;
     if ( !Net::ResolveHost(&server, connString.c_str(), 61234) )
+    {
+        _connectFailure = ZNDNet::CONNFAIL_ADDRESS;
+        log_netlog("Connection to %s failed: %s (the address does not resolve)\n",
+                   connString.c_str(), ZNDNet::ConnectFailureName(_connectFailure));
         return false;
+    }
 
-    zcli->Start(_myName, server);
+    _connectFailure = ZNDNet::CONNFAIL_NONE;
+    if (zenet) zenet->Start(_myName, server); else zcli->Start(_myName, server);
 
     uint32_t deadTime = SDL_GetTicks() + CONF_CONN_WAIT;
     bool waitConn = true;
@@ -137,11 +178,14 @@ bool NC_STACK_windp::Connect(const std::string &connString)
 
         if (SDL_GetTicks() > deadTime)
         {
-            zcli->Stop();
+            if (zenet) zenet->Stop(); else zcli->Stop();
+            _connectFailure = ZNDNet::CONNFAIL_NO_ANSWER;
+            log_netlog("Connection to %s failed: %s (nothing within %d ms)\n",
+                       connString.c_str(), ZNDNet::ConnectFailureName(_connectFailure), (int)CONF_CONN_WAIT);
             return false;
         }
 
-        for(ZNDNet::Event *evt = zcli->Events_PopSystem(); evt != nullptr; evt = zcli->Events_PopSystem())
+        for(ZNDNet::Event *evt = zcon->Events_PopSystem(); evt != nullptr; evt = zcon->Events_PopSystem())
         {
             switch( evt->type )
             {
@@ -169,7 +213,15 @@ bool NC_STACK_windp::Connect(const std::string &connString)
                 case ZNDNet::EVENT_DISCONNECT:
                 case ZNDNet::EVENT_CONNERR:
                     {
-                        zcli->Stop();
+                        // The refusal reason used to be dropped; the UI still
+                        // says "Time OUT", the netlog now says why.
+                        _connectFailure = evt->type == ZNDNet::EVENT_DISCONNECT
+                            ? ZNDNet::CONNFAIL_DROPPED : ZNDNet::ConnectFailureFromRefusal(evt->value);
+                        log_netlog("Connection to %s as %s failed: %s (transport code %u)\n",
+                                   connString.c_str(), _myName.c_str(),
+                                   ZNDNet::ConnectFailureName(_connectFailure), (unsigned)evt->value);
+                        delete evt;
+                        if (zenet) zenet->Stop(); else zcli->Stop();
                         return false;
                     }
                     break;
@@ -181,6 +233,7 @@ bool NC_STACK_windp::Connect(const std::string &connString)
         }
     }
 
+    log_netlog("Connected to %s as %s\n", connString.c_str(), _myName.c_str());
     ReloadUsersList();
     ReloadSessionsList();
 
@@ -192,7 +245,8 @@ bool NC_STACK_windp::IsConnected()
     if (connType != 2)
         return false;
 
-    return zcli->GetStatus() == ZNDNet::NetUser::STATUS_CONNECTED;
+    if (zenet) return zenet->GetStatus() == ZNDNet::NetUser::STATUS_CONNECTED;
+    return zcli && zcli->GetStatus() == ZNDNet::NetUser::STATUS_CONNECTED;
 }
 
 bool NC_STACK_windp::HasLobby()
@@ -205,7 +259,7 @@ bool NC_STACK_windp::HasLobby()
 
 bool NC_STACK_windp::IsJoined()
 {
-    if (connType != 2)
+    if (connType != 2 || !zcon)
         return false;
 
     return zcon->GetMySesID() != 0;
@@ -214,11 +268,11 @@ bool NC_STACK_windp::IsJoined()
 
 bool NC_STACK_windp::Host(const std::string &gameName, int playerNum)
 {
-    if (connType != 1)
+    if (connType != 1 || (!zenet && !zhost))
         return false;
 
-    zhost->Start(_myName, 61234, gameName, playerNum);
-    _myID = zhost->GetMyID();
+    if (zenet) zenet->Start(_myName, 61234, gameName, playerNum); else zhost->Start(_myName, 61234, gameName, playerNum);
+    _myID = zcon->GetMyID();
 
     ReloadUsersList();
     return true;
@@ -267,7 +321,9 @@ size_t NC_STACK_windp::CloseSession(IDVPair *stak)
     //close session
     if (connType == 1)
     {
-        if (zhost)
+        if (zenet)
+            zenet->CloseSession(0);
+        else if (zhost)
             zhost->CloseSession(0);
     }
     
@@ -421,6 +477,9 @@ size_t NC_STACK_windp::SendLowLevel(void *data, size_t dataSize, const std::stri
 
 bool NC_STACK_windp::Recv(windp_recvMsg *recv)
 {
+    if (!zcon)
+        return false;
+
     ZNDNet::Event *evt = zcon->Events_Pop();
 
     if (!evt)
@@ -434,7 +493,9 @@ bool NC_STACK_windp::Recv(windp_recvMsg *recv)
     {
         case ZNDNet::EVENT_SESSION_LIST:
         {
-            if (zcli)
+            if (zenet)
+                zenet->GetSessions(_rawSessions);
+            else if (zcli)
                 zcli->GetSessions(_rawSessions);
         }
         break;
@@ -528,7 +589,15 @@ size_t NC_STACK_windp::LockSession(int *arg)
 
 size_t NC_STACK_windp::Reset(IDVPair *stak)
 {
-    if (zcli)
+    if (zenet)
+    {
+        if (connType == 2) zenet->SendDisconnect();
+        else zenet->CloseSession(0);
+        zenet->Stop();
+        delete zenet;
+        zenet = nullptr;
+    }
+    else if (zcli)
     {
         zcli->SendDisconnect();
         zcli->Stop();
@@ -544,8 +613,8 @@ size_t NC_STACK_windp::Reset(IDVPair *stak)
     zcon = nullptr;
     zcli = nullptr;
     zhost = nullptr;
-    // reset
-    
+    ClearConnectionState();
+
     return 0;
 }
 
@@ -622,10 +691,10 @@ void NC_STACK_windp::UpdateOwnPlayerIndex()
 
 void NC_STACK_windp::ReloadSessionsList()
 {
-    if (connType > 0 && zcli && SDL_GetTicks() > _nextSessionsGet)
+    if (connType > 0 && (zcli || zenet) && SDL_GetTicks() > _nextSessionsGet)
     {
         _nextSessionsGet = SDL_GetTicks() + CONF_SESS_GET_TIME;
-        zcli->GetSessions(_rawSessions);
+        if (zenet) zenet->GetSessions(_rawSessions); else zcli->GetSessions(_rawSessions);
     }
 }
 
@@ -666,26 +735,8 @@ void UserData::yw_FractionInit()
 {
     const TMapRegionInfo &lvl = p_YW->_globalMapRegions.MapRegions[ netLevelID ];
 
-    FreeFraction = lvl.FractionsBits & ( World::OWNER_RESIST_BIT |   World::OWNER_GHOR_BIT
-                                     |   World::OWNER_MYKO_BIT   |   World::OWNER_TAER_BIT );
-
-    uint32_t frkt = 0;
-    if ( FreeFraction & World::OWNER_RESIST_BIT )
-    {
-        frkt = World::OWNER_RESIST_BIT;
-    }
-    else if ( FreeFraction & World::OWNER_GHOR_BIT )
-    {
-        frkt =  World::OWNER_GHOR_BIT;
-    }
-    else if ( FreeFraction & World::OWNER_MYKO_BIT )
-    {
-        frkt = World::OWNER_MYKO_BIT;
-    }
-    else if ( FreeFraction & World::OWNER_TAER_BIT )
-    {
-        frkt = World::OWNER_TAER_BIT;
-    }
+    FreeFraction = lvl.FractionsBits & World::NetFactions::Mask;
+    const uint32_t frkt = World::NetFactions::FirstAvailable(FreeFraction);
 
     SelectedFraction = frkt;
     FreeFraction &= ~frkt;
@@ -701,7 +752,7 @@ void UserData::AfterMapChoose()
         case 1:
         {
             std::string bff = fmt::sprintf("%d%s%s%s%s", netLevelID, "|", p_YW->_netDriver->GetMyName(), "|", p_YW->_buildDate);
-            p_YW->_netDriver->Host(bff, 4);
+            p_YW->_netDriver->Host(bff, World::CVMaxNetPlayers);
 
             p_YW->_isNetGame = true;
             netSel = -1;
@@ -742,87 +793,28 @@ void UserData::AfterMapChoose()
         network_listvw.selectedEntry = 0;
         netSel = -1;
 
-        bool selected = false;
+        FreeFraction = lvl.FractionsBits & World::NetFactions::Mask;
+        SelectedFraction = 0;
         int plid = 0;
-
-        if ( lvl.IsFraction(World::OWNER_RESIST) )
+        for (auto &player : lobbyPlayers) player.NetFraction = 0;
+        for (int owner : World::NetFactions::Owners)
         {
-            SelectedFraction = World::OWNER_RESIST_BIT;
-            FreeFraction &= ~World::OWNER_RESIST_BIT;
-            lobbyPlayers[ plid ].NetFraction = World::OWNER_RESIST_BIT;
-            numpl--;
-            plid++;
-            selected = true;
-        }
-        else
-        {
-            FreeFraction &= ~World::OWNER_RESIST_BIT;
-        }
-
-        if ( lvl.IsFraction(World::OWNER_GHOR) )
-        {
-            if (numpl > 0)
+            const uint32_t bit = 1u << owner;
+            if ((FreeFraction & bit) && numpl > 0)
             {
-                numpl--;
-                FreeFraction &= ~World::OWNER_GHOR_BIT;
-                lobbyPlayers[ plid ].NetFraction = World::OWNER_GHOR_BIT;
-                plid++;
-                if (!selected)
-                {
-                    selected = true;
-                    SelectedFraction = World::OWNER_GHOR_BIT;
-                }
+                FreeFraction &= ~bit;
+                lobbyPlayers[plid].NetFraction = bit;
+                if (plid == p_YW->_netDriver->GetMyIndex()) SelectedFraction = bit;
+                ++plid;
+                --numpl;
             }
-        }
-        else
-        {
-            FreeFraction &= ~World::OWNER_GHOR_BIT;
-        }
-
-        if ( lvl.IsFraction(World::OWNER_MYKO) )
-        {
-            if (numpl > 0)
-            {
-                numpl--;
-                FreeFraction &= ~World::OWNER_MYKO_BIT;
-                lobbyPlayers[ plid ].NetFraction = World::OWNER_MYKO_BIT;
-                plid++;
-                if (!selected)
-                {
-                    selected = true;
-                    SelectedFraction = World::OWNER_MYKO_BIT;
-                }
-            }
-        }
-        else
-        {
-            FreeFraction &= ~World::OWNER_MYKO_BIT;
-        }
-
-        if ( lvl.IsFraction(World::OWNER_TAER) )
-        {
-            if (numpl > 0)
-            {
-                numpl--;
-                FreeFraction &= ~World::OWNER_TAER_BIT;
-                lobbyPlayers[ plid ].NetFraction = World::OWNER_TAER_BIT;
-                plid++;
-                if (!selected)
-                {
-                    selected = true;
-                    SelectedFraction = World::OWNER_TAER_BIT;
-                }
-            }
-        }
-        else
-        {
-            FreeFraction &= ~World::OWNER_TAER_BIT;
         }
 
         for(TNetPlayerLobbyData &pl : lobbyPlayers)
             pl.DataChecksum = 0;
 
         uamessage_setLevel msg_slvl;
+        NetMsgClear(msg_slvl);
         msg_slvl.lvlID = netLevelID;
         msg_slvl.msgID = UAMSG_SETLEVEL;
         msg_slvl.owner = 0;
@@ -850,84 +842,25 @@ void UserData::AfterMapChoose()
         network_listvw.selectedEntry = 0;
         netSel = -1;
 
-        bool selected = false;
+        FreeFraction = lvl.FractionsBits & World::NetFactions::Mask;
+        SelectedFraction = 0;
         int plid = 0;
-
-        if ( lvl.IsFraction(World::OWNER_RESIST) )
+        for (auto &player : lobbyPlayers) player.NetFraction = 0;
+        for (int owner : World::NetFactions::Owners)
         {
-            SelectedFraction = World::OWNER_RESIST_BIT;
-            FreeFraction &= ~World::OWNER_RESIST_BIT;
-            lobbyPlayers[ plid ].NetFraction = World::OWNER_RESIST_BIT;
-            numpl--;
-            plid++;
-            selected = true;
-        }
-        else
-        {
-            FreeFraction &= ~World::OWNER_RESIST_BIT;
-        }
-
-        if ( lvl.IsFraction(World::OWNER_GHOR) )
-        {
-            if (numpl > 0)
+            const uint32_t bit = 1u << owner;
+            if ((FreeFraction & bit) && numpl > 0)
             {
-                numpl--;
-                FreeFraction &= ~World::OWNER_GHOR_BIT;
-                lobbyPlayers[ plid ].NetFraction = World::OWNER_GHOR_BIT;
-                plid++;
-                if (!selected)
-                {
-                    selected = true;
-                    SelectedFraction = World::OWNER_GHOR_BIT;
-                }
+                FreeFraction &= ~bit;
+                lobbyPlayers[plid].NetFraction = bit;
+                if (plid == p_YW->_netDriver->GetMyIndex()) SelectedFraction = bit;
+                ++plid;
+                --numpl;
             }
-        }
-        else
-        {
-            FreeFraction &= ~World::OWNER_GHOR_BIT;
-        }
-
-        if ( lvl.IsFraction(World::OWNER_MYKO) )
-        {
-            if (numpl > 0)
-            {
-                numpl--;
-                FreeFraction &= ~World::OWNER_MYKO_BIT;
-                lobbyPlayers[ plid ].NetFraction = World::OWNER_MYKO_BIT;
-                plid++;
-                if (!selected)
-                {
-                    selected = true;
-                    SelectedFraction = World::OWNER_MYKO_BIT;
-                }
-            }
-        }
-        else
-        {
-            FreeFraction &= ~World::OWNER_MYKO_BIT;
-        }
-
-        if ( lvl.IsFraction(World::OWNER_TAER) )
-        {
-            if (numpl > 0)
-            {
-                numpl--;
-                FreeFraction &= ~World::OWNER_TAER_BIT;
-                lobbyPlayers[ plid ].NetFraction = World::OWNER_TAER_BIT;
-                plid++;
-                if (!selected)
-                {
-                    selected = true;
-                    SelectedFraction = World::OWNER_TAER_BIT;
-                }
-            }
-        }
-        else
-        {
-            FreeFraction &= ~World::OWNER_TAER_BIT;
         }
 
         uamessage_lobbyInit limsg;
+        NetMsgClear(limsg);
         limsg.lvlID = netLevelID;
         limsg.msgID = UAMSG_LOBBYINIT;
         limsg.owner = 0;
@@ -947,7 +880,7 @@ void UserData::AfterMapChoose()
 
             windp_openSessionMsg os;
             os.name = bff.c_str();
-            os.maxplayers = 4;
+            os.maxplayers = World::CVMaxNetPlayers;
 
             size_t res = p_YW->_netDriver->CreateSession(&os);
 
@@ -972,14 +905,17 @@ void UserData::AfterMapChoose()
             network_listvw.firstShownEntries = 0;
             network_listvw.selectedEntry = 0;
 
-            int plid = p_YW->_netDriver->GetPlayerCount();
+            const int64_t plid = p_YW->_netDriver->GetPlayerCount();
+            TNetPlayerLobbyData *row = World::NetLobby::RowAt(lobbyPlayers, plid - 1);
 
-            lobbyPlayers[ plid - 1 ].Name = cp.name;
+            if ( row )
+                row->Name = cp.name;
 
             yw_FractionInit();
 
             rdyStart = true;
-            lobbyPlayers[ plid - 1].Ready = true;
+            if ( row )
+                row->Ready = true;
         }
     }
 }
@@ -1049,11 +985,15 @@ void UserData::yw_JoinNetGame()
 
                 for(TDPPlayerData &p : p_YW->_netDriver->GetPlayersData())
                 {
-                    lobbyPlayers[p.Index].Name = p.name;
+                    TNetPlayerLobbyData *row = World::NetLobby::RowAt(lobbyPlayers, p.Index);
+                    if ( !row )
+                        continue;
+
+                    row->Name = p.name;
 
                     if (p.IsItMe())
                     {
-                        lobbyPlayers[p.Index].Name += "X";
+                        row->Name += "X";
                     }
                 }
 
@@ -1076,9 +1016,8 @@ void UserData::yw_JoinNetGame()
                 }
 
                 rdyStart = false;
-                int32_t myIndex = p_YW->_netDriver->GetMyIndex();
-                if (myIndex != -1)
-                    lobbyPlayers[myIndex].Ready = false;
+                if ( TNetPlayerLobbyData *row = World::NetLobby::RowAt(lobbyPlayers, p_YW->_netDriver->GetMyIndex()) )
+                    row->Ready = false;
 
                 p_YW->SendCRC(netLevelID);
             }
@@ -1149,11 +1088,15 @@ void UserData::JoinLobbyLessGame()
 
             for(TDPPlayerData &p : p_YW->_netDriver->GetPlayersData())
             {
-                lobbyPlayers[p.Index].Name = p.name;
+                TNetPlayerLobbyData *row = World::NetLobby::RowAt(lobbyPlayers, p.Index);
+                if ( !row )
+                    continue;
+
+                row->Name = p.name;
 
                 if (p.IsItMe())
                 {
-                    lobbyPlayers[p.Index].Name += "X";
+                    row->Name += "X";
                 }
             }
 
@@ -1208,11 +1151,15 @@ void UserData::JoinLobbyLessGame()
 
                 for(TDPPlayerData &p : p_YW->_netDriver->GetPlayersData())
                 {
-                    lobbyPlayers[p.Index].Name = p.name;
+                    TNetPlayerLobbyData *row = World::NetLobby::RowAt(lobbyPlayers, p.Index);
+                    if ( !row )
+                        continue;
+
+                    row->Name = p.name;
 
                     if (p.IsItMe())
                     {
-                        lobbyPlayers[p.Index].Name += "X";
+                        row->Name += "X";
                     }
                 }
 
@@ -1235,9 +1182,8 @@ void UserData::JoinLobbyLessGame()
                 }
 
                 rdyStart = false;
-                int32_t myIndex = p_YW->_netDriver->GetMyIndex();
-                if (myIndex != -1)
-                    lobbyPlayers[myIndex].Ready = false;
+                if ( TNetPlayerLobbyData *row = World::NetLobby::RowAt(lobbyPlayers, p_YW->_netDriver->GetMyIndex()) )
+                    row->Ready = false;
 
                 p_YW->SendCRC(netLevelID);
             }
@@ -1395,9 +1341,13 @@ void UserData::yw_NetPrintStartInfo()
             {
                 id = SelectedFraction;
             }
+            else if ( const TNetPlayerLobbyData *row = World::NetLobby::RowAt(lobbyPlayers, i) )
+            {
+                id = row->NetFraction;
+            }
             else
             {
-                id = lobbyPlayers[i].NetFraction;
+                id = 0;
             }
 
             std::string name = p_YW->_netDriver->GetPlayerName(i);
@@ -1420,6 +1370,12 @@ void UserData::yw_NetPrintStartInfo()
                 log_netlog("    %s and plays Ghorkov\n", name.c_str());
                 break;
 
+            case World::OWNER_BLACK_BIT:
+                log_netlog("    %s and plays Black Sect\n", name.c_str());
+                break;
+            case World::OWNER_SULG_BIT:
+                log_netlog("    %s and plays Sulgogars\n", name.c_str());
+                break;
             default:
                 log_netlog("    %s and plays an unknown race\n", name.c_str());
                 break;

@@ -279,6 +279,7 @@ void NC_STACK_ypabact::SetState(setState_msg *arg)
             if ( v6 && _owner && _bact_type != BACT_TYPES_MISSLE )
             {
                 uamessage_setState ssMsg;
+                NetMsgClear(ssMsg);
                 ssMsg.msgID = UAMSG_SETSTATE;
                 ssMsg.owner = _owner;
                 ssMsg.id = _gid;
@@ -930,6 +931,7 @@ void NC_STACK_ypabact::Release()
             if ( _bact_type != BACT_TYPES_MISSLE )
             {
                 uamessage_destroyVhcl destrMsg;
+                NetMsgClear(destrMsg);
 
                 destrMsg.msgID = UAMSG_DESTROYVHCL;
                 destrMsg.owner = _owner;

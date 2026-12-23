@@ -15,6 +15,9 @@
 #include "platform/windp.h"
 #include "fmtlib/printf.h"
 #include "system/inivals.h"
+#include "world/net_factions.h"
+#include "world/net_lobby.h"
+#include "world/net_restore.h"
 
 #define C_2PI_127       0.04947390005653217698   // (2PI / 127)
 #define C_127_2PI       20.21267777267070764265  // (127 / 2PI)
@@ -108,6 +111,7 @@ void NC_STACK_ypaworld::SendCRC(int lvlid)
     _GameShell->netCRC = crc;
 
     uamessage_crc crcmsg;
+    NetMsgClear(crcmsg);
     crcmsg.msgID = UAMSG_CRC;
     crcmsg.owner = _GameShell->netPlayerOwner;
     crcmsg.checksum = crc;
@@ -119,7 +123,7 @@ void yw_CheckCRCs(NC_STACK_ypaworld *yw)
 {
     UserData *usr = yw->_GameShell;
 
-    std::string strs[4];
+    std::string strs[World::CVMaxNetPlayers];
 
     if ( usr->takTime > 0 )
     {
@@ -129,7 +133,7 @@ void yw_CheckCRCs(NC_STACK_ypaworld *yw)
     {
         usr->takTime = 15000;
 
-        int plCnt = yw->_netDriver->GetPlayerCount();
+        const int plCnt = std::min<int>(yw->_netDriver->GetPlayerCount(), World::CVMaxNetPlayers);
 
         bool err = false;
         int errmsg = 0;
@@ -750,6 +754,7 @@ void yw_netSendUpdate(NC_STACK_ypaworld *yw, uint8_t owner, const char *recvID)
     }
 
     static uamessage_update updinf;
+    NetMsgClear(updinf);
 
     NC_STACK_ypabact *bhost = yw->yw_getHostByOwner(owner);
 
@@ -759,75 +764,51 @@ void yw_netSendUpdate(NC_STACK_ypaworld *yw, uint8_t owner, const char *recvID)
         return;
     }
 
-    int numb = 1;
-
-    yw_netAddVhclUpdData(updinf.data, 1, bhost);
-
-    for(NC_STACK_ypamissile* &miss : bhost->_missiles_list )
+    World::NetRestore::SnapshotWriter<vhclUpdData> writer(
+        updinf.data, sizeof(updinf.data) / sizeof(updinf.data[0]));
+    const auto append = [&](uint8_t type, NC_STACK_ypabact *bact)
     {
-        yw_netAddVhclUpdData(&updinf.data[numb], 4, miss);
-
-        numb++;
-
-        if ( numb >= 1023 )
-            break;
-    }
-
-    for(NC_STACK_ypabact* &comnd : bhost->_kidList)
+        vhclUpdData record;
+        NetMsgClear(record);
+        yw_netAddVhclUpdData(&record, type, bact);
+        return writer.Append(record);
+    };
+    const auto buildSnapshot = [&]()
     {
-        bool isrobogun = false;
+        if (!append(1, bhost))
+            return false;
+        for (NC_STACK_ypamissile *miss : bhost->_missiles_list)
+            if (!append(4, miss))
+                return false;
 
-        if ( comnd->_bact_type == BACT_TYPES_GUN )
+        for (NC_STACK_ypabact *commander : bhost->_kidList)
         {
-            NC_STACK_ypagun *gn = dynamic_cast<NC_STACK_ypagun *>(comnd);
-            if ( gn )
-                isrobogun = gn->IsRoboGun();
-        }
-
-        if ( isrobogun )
-            yw_netAddVhclUpdData(&updinf.data[numb], 5, comnd);
-        else
-            yw_netAddVhclUpdData(&updinf.data[numb], 2, comnd);
-
-        numb++;
-
-        if ( numb >= 1023 )
-            break;
-
-        for(NC_STACK_ypamissile* &miss : comnd->_missiles_list)
-        {
-            yw_netAddVhclUpdData(&updinf.data[numb], 4, miss);
-
-            numb++;
-
-            if ( numb >= 1023 )
-                break;
-        }
-
-        for(NC_STACK_ypabact* &slv : comnd->_kidList)
-        {
-            yw_netAddVhclUpdData(&updinf.data[numb], 3, slv);
-
-            numb++;
-
-            if ( numb >= 1023 )
-                break;
-
-            for(NC_STACK_ypamissile* &miss : slv->_missiles_list)
+            NC_STACK_ypagun *gun = dynamic_cast<NC_STACK_ypagun *>(commander);
+            if (!append(gun && gun->IsRoboGun() ? 5 : 2, commander))
+                return false;
+            for (NC_STACK_ypamissile *miss : commander->_missiles_list)
+                if (!append(4, miss))
+                    return false;
+            for (NC_STACK_ypabact *slave : commander->_kidList)
             {
-                yw_netAddVhclUpdData(&updinf.data[numb], 4, miss);
-
-                numb++;
-
-                if ( numb >= 1023 )
-                    break;
+                if (!append(3, slave))
+                    return false;
+                for (NC_STACK_ypamissile *miss : slave->_missiles_list)
+                    if (!append(4, miss))
+                        return false;
             }
         }
+        return writer.Finish();
+    };
+
+    if (!buildSnapshot())
+    {
+        // A partial replacement would silently discard the omitted units.
+        log_netlog("UPD: Snapshot exceeds capacity; complete update not sent\n");
+        return;
     }
 
-    updinf.data[numb].type = 0;
-    numb++;
-
+    const std::size_t numb = writer.Count();
     updinf.owner = owner;
     updinf.sz = ((char *)&updinf.data[numb] - (char *)&updinf);
 
@@ -843,151 +824,102 @@ void yw_netSendUpdate(NC_STACK_ypaworld *yw, uint8_t owner, const char *recvID)
 bool yw_netRecvUpdate(NC_STACK_ypaworld *yw, uamessage_update *msg, int owner)
 {
     NC_STACK_ypabact *bhost = yw->yw_getHostByOwner(owner);
+    if (!bhost || msg->num < 2 || msg->num > 1024)
+        return false;
 
-    if ( bhost )
+    const std::size_t hostType = msg->data[0].vhclID;
+    if (hostType >= yw->_vhclProtos.size() ||
+        yw->_vhclProtos[hostType].model_id != BACT_TYPES_ROBO ||
+        !yw->_vhclProtos[hostType].RoboProto)
+        return false;
+
+    // Validate the complete record topology before removing the existing
+    // station. The same plan supplies distinct turret slots and exact missile
+    // parents; neither depends on a mutable list iterator or stale lastBct.
+    std::vector<World::NetRestore::Step> plan;
+    if (!World::NetRestore::BuildPlan(msg->data, msg->num,
+            yw->_vhclProtos[hostType].RoboProto->guns.size(), plan))
+        return false;
+
+    yw->NetRemove(bhost);
+    NC_STACK_yparobo *currHost = nullptr;
+    std::vector<NC_STACK_ypabact *> restored(plan.size(), nullptr);
+    std::vector<NC_STACK_ypabact *> hostGuns;
+
+    for (std::size_t id = 0; id < plan.size(); ++id)
     {
-        yw->NetRemove(bhost);
+        vhclUpdData *dat = &msg->data[id];
+        ypaworld_arg146 request;
+        request.pos = dat->pos;
+        request.vehicle_id = dat->vhclID;
 
-        int id = 0;
-
-        NC_STACK_yparobo *currHost = nullptr;
-        NC_STACK_ypabact *currComm = nullptr;
-        World::RefBactList *hostList = nullptr;
-        World::RefBactList::iterator hostLstIt;
-        NC_STACK_ypabact *lastBct = nullptr;
-
-        while ( msg->data[id].type != 0 )
+        switch (dat->type)
         {
-            ypaworld_arg146 newVhcl;
-            ypaworld_arg146 newMiss;
-
-            vhclUpdData *dat = &msg->data[id];
-
-            switch ( dat->type )
+        case 1:
+        {
+            currHost = dynamic_cast<NC_STACK_yparobo *>(yw->ypaworld_func146(&request));
+            if (!currHost)
             {
-            case 1:
+                log_netlog("RESTORE: Unable to create robo\n");
+                return false;
+            }
+            for (NC_STACK_ypabact *child : currHost->_kidList)
             {
-                newVhcl.pos = dat->pos;
-                newVhcl.vehicle_id = dat->vhclID;
-
-                NC_STACK_ypabact *tmp = yw->ypaworld_func146(&newVhcl);
-
-                currHost = dynamic_cast<NC_STACK_yparobo *>(tmp);
-
-                if ( !currHost )
-                {
-                    log_netlog("RESTORE: Unable to create robo\n");
-                    return false;
-                }
-
-                lastBct = currHost;
-
-                hostList = &currHost->_kidList;
-
-                hostLstIt = hostList->begin(); //CheckIT may be it must iterate to first robogun?
-
-                if ( hostLstIt == hostList->end() )
-                    hostList = nullptr;
-
-                yw_netUpdDataVhcl(dat, currHost, owner, nullptr);
-
-                yw->ypaworld_func134(currHost);
+                NC_STACK_ypagun *gun = dynamic_cast<NC_STACK_ypagun *>(child);
+                if (gun && gun->IsRoboGun())
+                    hostGuns.push_back(child);
             }
-            break;
+            yw_netUpdDataVhcl(dat, currHost, owner, nullptr);
+            yw->ypaworld_func134(currHost);
+            restored[id] = currHost;
+        }
+        break;
 
-            case 5:
+        case 5:
+        {
+            if (plan[id].gun >= hostGuns.size())
             {
-                if ( !hostList || hostLstIt == hostList->end())
-                    break;
-
-                yw_netUpdDataVhcl(dat, *hostLstIt, owner, currHost);
-
-                //Find next host gun
-                for (; hostLstIt != hostList->end(); hostLstIt++)
-                {
-                    NC_STACK_ypabact *bct = *hostLstIt;
-                    if ( bct->_bact_type == BACT_TYPES_GUN )
-                    {
-                        NC_STACK_ypagun *gn = dynamic_cast<NC_STACK_ypagun *>(bct);
-
-                        if (gn && gn->IsRoboGun())
-                            break;
-                    }
-                }
-
-                if ( hostLstIt == hostList->end() )
-                    hostList = nullptr;
+                log_netlog("RESTORE: Missing host gun\n");
+                return false;
             }
-            break;
+            NC_STACK_ypabact *gun = hostGuns[plan[id].gun];
+            yw_netUpdDataVhcl(dat, gun, owner, currHost);
+            restored[id] = gun;
+        }
+        break;
 
-            case 2:
+        case 2:
+        case 3:
+        {
+            NC_STACK_ypabact *unit = yw->ypaworld_func146(&request);
+            if (!unit)
             {
-                newVhcl.pos = dat->pos;
-                newVhcl.vehicle_id = dat->vhclID;
-                currComm = yw->ypaworld_func146(&newVhcl);
-
-                if ( !currComm )
-                {
-                    log_netlog("RESTORE: Unable to create cmdr\n");
-                    return false;
-                }
-
-                lastBct = currComm;
-
-                yw_netUpdDataVhcl(dat, currComm, owner, currHost);
-
-                currHost->AddSubject(currComm);
+                log_netlog("RESTORE: Unable to create vehicle\n");
+                return false;
             }
-            break;
+            yw_netUpdDataVhcl(dat, unit, owner, currHost);
+            restored[plan[id].parent]->AddSubject(unit);
+            restored[id] = unit;
+        }
+        break;
 
-            case 3:
+        case 4:
+        {
+            NC_STACK_ypamissile *missile = yw->ypaworld_func147(&request);
+            if (!missile)
             {
-                newVhcl.pos = dat->pos;
-                newVhcl.vehicle_id = dat->vhclID;
-
-                NC_STACK_ypabact *tmp = yw->ypaworld_func146(&newVhcl);
-                if ( !tmp )
-                {
-                    log_netlog("RESTORE: Unable to create slave\n");
-                    return false;
-                }
-
-                lastBct = tmp;
-
-                yw_netUpdDataVhcl(dat, tmp, owner, currHost);
-
-                currComm->AddSubject(tmp);
+                log_netlog("RESTORE: Unable to create weapon\n");
+                return false;
             }
-            break;
-
-            case 4:
-            {
-                newMiss.pos = dat->pos;
-                newMiss.vehicle_id = dat->vhclID;
-                NC_STACK_ypamissile *tmp = yw->ypaworld_func147(&newMiss);
-
-                if ( !tmp )
-                {
-                    log_netlog("RESTORE: Unable to create weapon\n");
-                    return false;
-                }
-
-                yw_netUpdDataVhcl(dat, tmp, owner, currHost);
-
-                tmp->_kidRef.Detach();
-                tmp->_parent = nullptr;
-
-                lastBct->_missiles_list.push_back(tmp);
-
-                tmp->SetLauncherBact(lastBct);
-            }
-            break;
-
-            default:
-                break;
-            }
-
-            id++;
+            NC_STACK_ypabact *launcher = restored[plan[id].parent];
+            yw_netUpdDataVhcl(dat, missile, owner, currHost);
+            missile->_kidRef.Detach();
+            missile->_parent = nullptr;
+            launcher->_missiles_list.push_back(missile);
+            missile->SetLauncherBact(launcher);
+            restored[id] = missile;
+        }
+        break;
         }
     }
     return true;
@@ -1018,6 +950,26 @@ NC_STACK_ypabact * yw_netFindReorderUnit(NC_STACK_ypabact *bact_host, uint32_t I
 
     yw_netReportError(bact_host, ID);
     return nullptr;
+}
+
+// The lobby row of transport user `index`, or nullptr. -1 means the user is
+// not in the transport's list; an index past the rows means the transport
+// holds more users than the lobby (an ENet resume skips the capacity check),
+// which is logged.
+UserData::TNetPlayerLobbyData *yw_netLobbyRow(UserData *usr, int64_t index)
+{
+    UserData::TNetPlayerLobbyData *row = World::NetLobby::RowAt(usr->lobbyPlayers, index);
+    if ( !row && index >= 0 )
+        log_netlog("Transport user %lld has no lobby row (%zu rows): ignored\n",
+                   static_cast<long long>(index), usr->lobbyPlayers.size());
+    return row;
+}
+
+// A network level is loaded from the moment ypaworld_func179 seats the local
+// station until DeleteLevel clears it; the start barrier counts as loaded.
+bool yw_netLevelLoaded(const NC_STACK_ypaworld *yw)
+{
+    return yw->_userRobo != nullptr;
 }
 
 std::string yw_corruptionCheck(UserData *usr)
@@ -1091,11 +1043,13 @@ void yw_HandleNetMsg(NC_STACK_ypaworld *yw)
         uamessage_vhclData *vhcldata;
         if ( yw->_netInterpolate )
         {
+            NetMsgClear(vhcldata_interpolate);
             vhcldata = &vhcldata_interpolate;
             vhcldata_interpolate.msgID = UAMSG_VHCLDATA_I;
         }
         else
         {
+            NetMsgClear(vhcldata_exact);
             vhcldata = &vhcldata_exact;
             vhcldata_exact.msgID = UAMSG_VHCLDATA_E;
         }
@@ -1124,6 +1078,7 @@ void yw_HandleNetMsg(NC_STACK_ypaworld *yw)
             if ( usr->sendScoreCountDown < 0 )
             {
                 uamessage_score scoreMsg;
+                NetMsgClear(scoreMsg);
                 scoreMsg.owner = usr->netPlayerOwner;
                 scoreMsg.msgID = UAMSG_SCORE;
 
@@ -1174,12 +1129,24 @@ void yw_HandleNetMsg(NC_STACK_ypaworld *yw)
                 {
                 case RECVMSG_CREATEPLAYER:
                 {
+                    // The lobby welcome (WELCOME, CRC, LOBBYINIT and a lobby
+                    // row) is for players who join the lobby. During a match a
+                    // new transport user is a resumed player or an outsider;
+                    // running it would rewrite the lobby rows and make every
+                    // peer send its faction again.
+                    if ( yw_netLevelLoaded(yw) )
+                    {
+                        log_netlog("%s joined the session during the match: lobby welcome skipped\n",
+                                   recvMsg.senderName.c_str());
+                        break;
+                    }
 
                     if ( usr->isHost && usr->remoteMode && usr->netSelMode == UserData::NETSCREEN_INSESSION )
                     {
                         if ( usr->netLevelID > 0 && usr->netLevelID < 256 )
                         {
                             uamessage_lobbyInit lbyMsg;
+                            NetMsgClear(lbyMsg);
                             strncpy(lbyMsg.hostName, usr->netPlayerName.c_str(), sizeof(lbyMsg.hostName) - 1); // Always NUL-terminated.
                             lbyMsg.hostName[sizeof(lbyMsg.hostName) - 1] = 0;
                             lbyMsg.msgID = UAMSG_LOBBYINIT;
@@ -1191,6 +1158,7 @@ void yw_HandleNetMsg(NC_STACK_ypaworld *yw)
                     }
 
                     uamessage_welcome wlcmMsg;
+                    NetMsgClear(wlcmMsg);
                     wlcmMsg.owner = 0;
                     wlcmMsg.msgID = UAMSG_WELCOME;
                     wlcmMsg.fraction = usr->SelectedFraction;
@@ -1201,10 +1169,13 @@ void yw_HandleNetMsg(NC_STACK_ypaworld *yw)
                     if ( usr->netLevelID )
                         yw->SendCRC(usr->netLevelID);
 
-                    int plid = yw->_netDriver->GetPlayerCount();
+                    const int64_t plid = yw->_netDriver->GetPlayerCount();
 
-                    usr->lobbyPlayers[plid - 1].Name = recvMsg.senderName;
-                    usr->lobbyPlayers[plid - 1].Welcomed = true;
+                    if ( UserData::TNetPlayerLobbyData *row = yw_netLobbyRow(usr, plid - 1) )
+                    {
+                        row->Name = recvMsg.senderName;
+                        row->Welcomed = true;
+                    }
                 }
                 break;
 
@@ -1276,9 +1247,8 @@ void yw_HandleNetMsg(NC_STACK_ypaworld *yw)
                         usr->rdyStart = true;
                         usr->blocked = false;
 
-                        int32_t index = yw->_netDriver->GetMyIndex();
-                        if ( index != -1 )
-                            usr->lobbyPlayers[index].Ready = true;
+                        if ( UserData::TNetPlayerLobbyData *row = yw_netLobbyRow(usr, yw->_netDriver->GetMyIndex()) )
+                            row->Ready = true;
                     }
                     break;
 
@@ -1354,21 +1324,26 @@ void yw_HandleNetMsg(NC_STACK_ypaworld *yw)
 
                 if ( !err_sender.empty() )
                 {
+                    // One REQUPDATE per peer while its update is pending and
+                    // per World::NetUpdate::RequestIntervalMs, however many
+                    // errors this frame's messages reported.
+                    const uint32_t netNow = static_cast<uint32_t>(yw->_timeStamp);
                     for (UserData::TNetPlayerLobbyData &pl : usr->lobbyPlayers)
                     {
                         if (StriCmp(pl.Name, err_sender) == 0)
                         {
-                            if ( pl.UpdateCountDown == 0 )
+                            if ( pl.Update.MayRequest(netNow) )
                             {
                                 log_netlog("Drastic Error: Request Update from %s\n", err_sender.c_str());
 
                                 uamessage_requpdate updMsg;
+                                NetMsgClear(updMsg);
                                 updMsg.msgID = UAMSG_REQUPDATE;
                                 updMsg.owner = usr->netPlayerOwner;
 
                                 yw->NetSendMessage(&updMsg, sizeof(updMsg), err_sender, true);
 
-                                pl.UpdateCountDown = 2000;
+                                pl.Update.Requested(netNow);
                             }
                             break;
                         }

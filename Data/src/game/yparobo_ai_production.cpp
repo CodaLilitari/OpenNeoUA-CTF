@@ -483,6 +483,7 @@ NC_STACK_ypabact *NC_STACK_yparobo::AllocForce(robo_loct1 *arg)
             newUnit->_commandID |= newUnit->_owner << 24;
 
             uamessage_newVhcl nvMsg;
+            NetMsgClear(nvMsg);
 
             nvMsg.msgID = UAMSG_NEWVHCL;
             nvMsg.owner = newUnit->_owner;

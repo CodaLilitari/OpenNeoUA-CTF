@@ -22,6 +22,9 @@
 #include "system/movie.h"
 #include "system/inivals.h"
 #include "system/system.h"
+#include "world/net_factions.h"
+#include "world/net_lobby.h"
+#include "game/yw_netauto.h"
 #include "nucleus/loaders.h"
 #include "nucleus/obj3d.h"
 #include "game/ypaflyer.h"
@@ -1734,21 +1737,26 @@ void UserData::GameShellUiHandleInput()
         break;
     case NETSCREEN_INSESSION:
         nInputMode = 1;
-        network_listvw.maxShownEntries = 6;
-        netListY = p_YW->_fontH * 9.5 + 2 * vertMenuSpace;
+        network_listvw.maxShownEntries = 3;
+        netListY = 10 * (p_YW->_fontH + vertMenuSpace);
         break;
     default:
         break;
     }
 
     uamessage_fraction fracMsg;
+    NetMsgClear(fracMsg);
 
     r = network_button->ProcessWidgetsEvents(Input);
+
+    // Unattended lobby flags (-net-*, yw_netauto.h) press the same widgets.
+    if ( !r && EnvMode == ENVMODE_NETPLAY )
+        r = NC_STACK_button::ResCode( NetAuto::TakeNetworkCode(network_button, netSelMode) );
 
     if ( r )
     {
 
-        if ( r.code == 1204 || r.code == 1205 || r.code == 1206 || r.code == 1207 )
+        if ( r.code == 1204 || r.code == 1205 || r.code == 1206 || r.code == 1207 || r.code == 1260 || r.code == 1261 )
         {
             fracMsg.msgID = UAMSG_FRACTION;
             fracMsg.owner = 0;
@@ -1797,6 +1805,21 @@ void UserData::GameShellUiHandleInput()
             FreeFraction &= ~World::OWNER_TAER_BIT;
 
             p_YW->NetBroadcastMessage(&fracMsg, sizeof(fracMsg), true);
+        }
+
+        else if ( (r.code == 1260 || r.code == 1261) && netSelMode == NETSCREEN_INSESSION &&
+                  netLevelID > 0 && netLevelID < 256 && (isHost || !rdyStart) )
+        {
+            const uint32_t selected = r.code == 1260 ? World::OWNER_BLACK_BIT : World::OWNER_SULG_BIT;
+            if (World::NetFactions::IsAvailable(selected, p_YW->_globalMapRegions.MapRegions[netLevelID].FractionsBits))
+            {
+                fracMsg.freefrac = SelectedFraction;
+                FreeFraction |= SelectedFraction;
+                fracMsg.newfrac = selected;
+                SelectedFraction = selected;
+                FreeFraction &= ~selected;
+                p_YW->NetBroadcastMessage(&fracMsg, sizeof(fracMsg), true);
+            }
         }
 
         switch ( netSelMode )
@@ -1912,8 +1935,13 @@ void UserData::GameShellUiHandleInput()
 
                     if ( p_YW->_netDriver->GetPlayerCount() <= 1 )
                     {
-                        ShowConfirmDialog(2, Locale::Text::Advanced(Locale::ADV_WANTSTART)
-                                    , Locale::Text::Advanced(Locale::ADV_NETALONE), 0);
+                        // -net-start-when 1 answers the confirmation itself, in
+                        // this frame like the dialog's OK (yw_netauto.h).
+                        if ( NetAuto::TakeStartAlone() )
+                            sub_46DC1C();
+                        else
+                            ShowConfirmDialog(2, Locale::Text::Advanced(Locale::ADV_WANTSTART)
+                                        , Locale::Text::Advanced(Locale::ADV_NETALONE), 0);
                     }
                     else
                     {
@@ -1936,13 +1964,12 @@ void UserData::GameShellUiHandleInput()
             else if ( r.code == 1208 )
             {
                 uamessage_ready rdyMsg;
+                NetMsgClear(rdyMsg);
 
                 rdyStart = true;
 
-                int myIndex = p_YW->_netDriver->GetMyIndex();
-
-                if (myIndex >= 0)
-                    lobbyPlayers[myIndex].Ready = true;
+                if ( TNetPlayerLobbyData *row = World::NetLobby::RowAt(lobbyPlayers, p_YW->_netDriver->GetMyIndex()) )
+                    row->Ready = true;
 
                 rdyMsg.msgID = UAMSG_READY;
                 rdyMsg.owner = 0;
@@ -1955,13 +1982,12 @@ void UserData::GameShellUiHandleInput()
             else if ( r.code == 1209 )
             {
                 uamessage_ready rdyMsg;
+                NetMsgClear(rdyMsg);
 
                 rdyStart = false;
 
-                int myIndex = p_YW->_netDriver->GetMyIndex();
-
-                if (myIndex >= 0)
-                    lobbyPlayers[myIndex].Ready = false;
+                if ( TNetPlayerLobbyData *row = World::NetLobby::RowAt(lobbyPlayers, p_YW->_netDriver->GetMyIndex()) )
+                    row->Ready = false;
 
                 rdyMsg.msgID = UAMSG_READY;
                 rdyMsg.owner = 0;
@@ -1982,6 +2008,7 @@ void UserData::GameShellUiHandleInput()
                 if ( !netName.empty() )
                 {
                     uamessage_message msgMsg;
+                    NetMsgClear(msgMsg);
                     msgMsg.msgID = UAMSG_MESSAGE;
                     msgMsg.owner = 0;
 
@@ -2188,6 +2215,7 @@ void UserData::GameShellUiHandleInput()
                     if ( !netName.empty() )
                     {
                         uamessage_message msgMsg;
+                        NetMsgClear(msgMsg);
                         msgMsg.msgID = UAMSG_MESSAGE;
                         msgMsg.owner = 0;
 
@@ -2310,6 +2338,8 @@ void UserData::GameShellUiHandleInput()
 
     v410.butID = 1220;
     network_button->Disable(&v410);
+    v410.butID = 1230;
+    network_button->Disable(&v410);
 
     v410.butID = 1206;
     network_button->Disable(&v410);
@@ -2353,6 +2383,11 @@ void UserData::GameShellUiHandleInput()
 
     v410.butID = 1217;
     network_button->Disable(&v410);
+    for (int id : {1231, 1232, 1233, 1234})
+    {
+        v410.butID = id;
+        network_button->Disable(&v410);
+    }
 
     if ( (netSelMode != NETSCREEN_SESSION_SELECT || p_YW->_netDriver->GetProvType() != 3)
             && (netSelMode != NETSCREEN_SESSION_SELECT || modemAskSession != 1 || p_YW->_netDriver->GetProvType() != 4)
@@ -2540,9 +2575,6 @@ void UserData::GameShellUiHandleInput()
             }
         }
 
-        v410.butID = 1220;
-        network_button->Enable(&v410);
-
         if ( netLevelID > 0 && netLevelID < 256 )
         {
 
@@ -2553,6 +2585,18 @@ void UserData::GameShellUiHandleInput()
             }
             else
             {
+                v410.butID = 1220;
+                if ( p_YW->_globalMapRegions.MapRegions[netLevelID].IsFraction(World::OWNER_BLACK) )
+                    network_button->Enable(&v410);
+                else
+                    network_button->Disable(&v410);
+
+                v410.butID = 1230;
+                if ( p_YW->_globalMapRegions.MapRegions[netLevelID].IsFraction(World::OWNER_SULG) )
+                    network_button->Enable(&v410);
+                else
+                    network_button->Disable(&v410);
+
                 v410.butID = 1206;
                 if ( p_YW->_globalMapRegions.MapRegions[ netLevelID ].IsFraction(World::OWNER_RESIST) )
                     network_button->Enable(&v410);
@@ -2594,6 +2638,12 @@ void UserData::GameShellUiHandleInput()
             case World::OWNER_TAER_BIT:
                 v408.butID = 1209;
                 break;
+            case World::OWNER_BLACK_BIT:
+                v408.butID = 1220;
+                break;
+            case World::OWNER_SULG_BIT:
+                v408.butID = 1230;
+                break;
 
             default:
                 break;
@@ -2605,81 +2655,26 @@ void UserData::GameShellUiHandleInput()
                 network_button->SetState(&v408);
             }
 
-            int FractionErrorMask = 0;
-
-            netGameCanStart = true;
-            isWelcmd = true;
-
-            // First of all if fraction not allowed - fill
-            if ( !p_YW->_globalMapRegions.MapRegions[netLevelID].IsFraction(World::OWNER_RESIST) )
-                FractionErrorMask |= World::OWNER_RESIST_BIT;
-
-            if ( !p_YW->_globalMapRegions.MapRegions[netLevelID].IsFraction(World::OWNER_GHOR) )
-                FractionErrorMask |= World::OWNER_GHOR_BIT;
-
-            if ( !p_YW->_globalMapRegions.MapRegions[netLevelID].IsFraction(World::OWNER_MYKO) )
-                FractionErrorMask |= World::OWNER_MYKO_BIT;
-
-            if ( !p_YW->_globalMapRegions.MapRegions[netLevelID].IsFraction(World::OWNER_TAER) )
-                FractionErrorMask |= World::OWNER_TAER_BIT;
-
-            // Owner of a single faction bit, or -1.
-            auto ownerOfFraction = [](int fraction)
-            {
-                switch ( fraction )
-                {
-                case World::OWNER_RESIST_BIT: return (int)World::OWNER_RESIST;
-                case World::OWNER_GHOR_BIT:   return (int)World::OWNER_GHOR;
-                case World::OWNER_MYKO_BIT:   return (int)World::OWNER_MYKO;
-                case World::OWNER_TAER_BIT:   return (int)World::OWNER_TAER;
-                default:                      return -1;
-                }
-            };
-
-            // Lobby index of the player who took each faction first; -1 = nobody.
-            // A faction missing from the map is never taken, so it stays -1.
-            int FractionPlID[World::CVFractionsCount];
-            std::fill(std::begin(FractionPlID), std::end(FractionPlID), -1);
-
-            for ( TDPPlayerData &p : p_YW->_netDriver->GetPlayersData() )
-            {
-                int fraction;
-
-                if ( p.IsItMe() )
-                    fraction = SelectedFraction;
-                else
-                    fraction = lobbyPlayers[p.Index].NetFraction;
-
-                const int owner = ownerOfFraction(fraction);
-
-                if ( fraction & FractionErrorMask )
-                {
-                    // Faction not on the map, or already taken: both players are flagged.
-                    lobbyPlayers[p.Index].IsTrouble = true;
-                    netGameCanStart = false;
-
-                    if ( owner >= 0 && FractionPlID[owner] >= 0 )
-                        lobbyPlayers[ FractionPlID[owner] ].IsTrouble = true;
-                }
-                else
-                {
-                    lobbyPlayers[p.Index].IsTrouble = false;
-
-                    if ( owner >= 0 )
-                        FractionPlID[owner] = p.Index;
-                }
-
-                FractionErrorMask |= fraction;
-            }
         }
 
+        {
+            const auto roster = CheckNetLobbyRoster();
+            netGameCanStart = roster.CanStart();
+            for (size_t slot = 0; slot < lobbyPlayers.size(); ++slot)
+                lobbyPlayers[slot].IsTrouble = (roster.ConflictingSlots & (1u << slot)) != 0;
+        }
+
+        isWelcmd = true;
         for ( TDPPlayerData &p : p_YW->_netDriver->GetPlayersData() )
         {
+            if (static_cast<size_t>(p.Index) >= lobbyPlayers.size())
+            {
+                netGameCanStart = false;
+                isWelcmd = false;
+                continue;
+            }
             if ( !p.IsItMe() )
             {
-                if ( !lobbyPlayers[p.Index].Ready )
-                    netGameCanStart = false;
-
                 if ( !lobbyPlayers[p.Index].Welcomed )
                     isWelcmd = false;
             }
@@ -2745,6 +2740,11 @@ void UserData::GameShellUiHandleInput()
 
         v410.butID = 1217;
         network_button->Enable(&v410);
+        for (int id : {1231, 1232, 1233, 1234})
+        {
+            v410.butID = id;
+            network_button->Enable(&v410);
+        }
 
         for (size_t i = 0; i < World::CVMaxNetPlayers; i++)
         {
@@ -2785,10 +2785,24 @@ void UserData::GameShellUiHandleInput()
                     name = pData.name;
                 break;
 
-            default:
+            case 4:
+                v370 = 1233;
+                btID = 1231;
+                if ( v304 ) name = pData.name;
                 break;
+            case 5:
+                v370 = 1234;
+                btID = 1232;
+                if ( v304 ) name = pData.name;
+                break;
+            default:
+                continue;
             }
 
+            if ( v304 && (pData.IsItMe() ? SelectedFraction : lobbyPlayers[pData.Index].NetFraction) == World::OWNER_BLACK_BIT )
+                name += " [Black Sect]";
+            if ( v304 && (pData.IsItMe() ? SelectedFraction : lobbyPlayers[pData.Index].NetFraction) == World::OWNER_SULG_BIT )
+                name += " [Sulgogars]";
             network_button->SetText(btID, name);
 
             std::string v339("     "); // 5 spaces

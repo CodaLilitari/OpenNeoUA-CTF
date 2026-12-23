@@ -774,6 +774,7 @@ size_t NC_STACK_ypabact::Init(IDVList &stak)
                 case BACT_ATT_VIEWER:
                 {
                     uamessage_viewer viewMsg;
+                    NetMsgClear(viewMsg);
 
                     if ( val.Get<int32_t>() )
                     {

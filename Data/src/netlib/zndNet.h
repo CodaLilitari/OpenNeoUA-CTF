@@ -31,6 +31,7 @@
 //#define ZNDNET_TUNE_SEND_MAXDATA 131070
 
 #include "errcode.h"
+#include "ratelimit.h"
 #include "types.h"
 #include "tick.h"
 #include "events.h"
@@ -109,7 +110,7 @@ public:
     void   Events_Clear();
     Event *Events_PopSystem(); // Without data events
 
-    void   Stop(); // Don't call it from internal threads!
+    virtual void Stop(); // Lifecycle calls belong to the owning external thread.
 
     virtual void ShowSession(bool show) = 0;
     virtual void CloseSession(uint32_t closeTime) = 0;
@@ -180,6 +181,7 @@ protected:
 
 
     uint64_t GenerateID();
+    void GenerateResumeToken(NetUser *usr);
     void CorrectName(std::string &_name);
     SendingData *MkSendingData(NetUser *usr, RefData *data, uint8_t flags, uint32_t chnl = 0);
 
@@ -195,10 +197,11 @@ protected:
     UDPsocket   sock;
 
 
-    volatile bool threadsEnd; //Run threads
+    std::atomic_bool threadsEnd; // Shared shutdown signal for the owned workers.
     // In Raw packets
     SDL_Thread   *recvThread;
 
+    std::unordered_map<uint64_t, TokenBucket> rateBuckets;
     InRawList   recvPktList;
     SDL_Mutex  *recvPktListMutex;
     ////
@@ -222,6 +225,7 @@ protected:
     PartedList  pendingPkt;
 
     Tick64       ttime;
+    uint64_t     resumeCounter;
 
 
 

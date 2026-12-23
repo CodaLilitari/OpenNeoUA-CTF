@@ -222,3 +222,20 @@
 !/Data/Mc2Res/
 /Data/Mc2Res/*
 !/Data/Mc2Res/Disk640.PNG
+
+# ============================================================
+# FORK: documentation, tests, tools and the build workflows
+# ============================================================
+
+!/docs/
+!/tests/
+!/tools/
+!/.github/
+__pycache__/
+*.py[cod]
+
+# Multiplayer voices made for this fork.
+!/Data/Sounds/Speech/Voicepacks/black-sect-mp/
+!/Data/Sounds/Speech/Voicepacks/sulgogars-mp/
+!/Data/Sounds/Speech/Voicepacks/ghorkov-mp/
+!/Data/Sounds/Speech/Voicepacks/taerkasten-mp/
