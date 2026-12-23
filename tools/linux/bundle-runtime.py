@@ -146,15 +146,28 @@ def resolve_library(path, roots):
     return real
 
 
-def collect_dependencies(binary, library_roots, mesa_swrast=None, mesa_glx=None):
+def software_vulkan(manifest, library_roots):
+    """The driver library a Vulkan manifest names, and the manifest for the bundle, which
+    names the copy next to it. SDL loads the Vulkan loader itself, so ldd does not see it."""
+    text = json.loads(manifest.read_text())
+    named = Path(text['ICD']['library_path'])
+    places = [named] if named.is_absolute() else \
+        [manifest.parent / named] if '/' in str(named) else \
+        [root / sub / named for root in library_roots for sub in ('.', 'x86_64-linux-gnu')]
+    driver = next((p for p in places if p.exists()), None)
+    loader = next((root / sub / 'libvulkan.so.1' for root in library_roots for sub in ('.', 'x86_64-linux-gnu')
+                   if (root / sub / 'libvulkan.so.1').exists()), None)
+    if driver is None or loader is None:
+        raise ValueError('The software Vulkan driver or the Vulkan loader is not installed')
+    text['ICD']['library_path'] = '../' + named.name
+    return (resolve_library(driver, library_roots), 'lib/' + named.name), \
+           (resolve_library(loader, library_roots), 'lib/libvulkan.so.1'), \
+           (json.dumps(text, indent=4) + '\n').encode()
+
+
+def collect_dependencies(binary, library_roots, extra=()):
     binary_info = inspect_elf(binary, executable=True)
-    seeds = [(binary, None)]
-    if mesa_swrast:
-        driver = resolve_library(mesa_swrast, library_roots)
-        glx = resolve_library(mesa_glx or mesa_swrast.parent.parent / 'libGLX_mesa.so.0', library_roots)
-        seeds += [(driver, 'lib/dri/swrast_dri.so'), (glx, 'lib/libGLX_mesa.so.0')]
-    elif mesa_glx:
-        raise ValueError('--mesa-glx requires --mesa-swrast')
+    seeds = [(binary, None), *extra]
     found, destinations, metadata = {}, {}, {binary: binary_info}
 
     def register(name, path, destination=None):
@@ -201,13 +214,11 @@ def select_source(source):
         relative = path.relative_to(source)
         if path.is_symlink() or not path.resolve().is_relative_to(source):
             raise ValueError('Unsafe source symlink: ' + str(relative))
-        if relative.as_posix().lower() == 'scripts/startup.scr':
+        if relative.as_posix().lower() == package.RETAIL_SCRIPT:
             raise ValueError('Original game data found; provide a clean source checkout')
-        if path.is_file() and path.suffix not in ('.pyc', '.pyo'):
+        if path.is_file() and not package.is_generated(relative):
             selected[relative.as_posix()] = path
 
-    if (source / 'Data').exists() or (source / 'DATA').exists():
-        raise ValueError('Merged Data tree found; provide a clean source checkout')
     for name in package.ROOT_FILES:
         if (source / name).exists() or (source / name).is_symlink():
             add(source / name)
@@ -223,7 +234,7 @@ def select_source(source):
                     raise ValueError('Source directory contains a symlink')
                 if directory in ('node_modules', '.venv', 'venv', 'CMakeFiles'):
                     raise ValueError('Generated dependency/build tree inside source: ' + directory)
-            dirs[:] = [d for d in dirs if d not in ('__pycache__', '.git')]
+            dirs[:] = [d for d in dirs if d != '.git' and not package.is_generated(Path(current, d).relative_to(source))]
             for filename in files:
                 add(Path(current) / filename)
     return dict(sorted(selected.items()))
@@ -281,19 +292,18 @@ def write_archive(entries, output, epoch):
         os.link(partial, output)
 
 
-def launcher(software=False):
+def start_script(software=False):
     text = '''#!/bin/sh
 set -eu
 root=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P)
 export LD_LIBRARY_PATH="$root/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 '''
     if software:
-        text += '''export LIBGL_DRIVERS_PATH="$root/lib/dri"
-export LIBGL_ALWAYS_SOFTWARE="${LIBGL_ALWAYS_SOFTWARE:-true}"
-export __GLX_VENDOR_LIBRARY_NAME=mesa
+        text += '''export VK_DRIVER_FILES="${VK_DRIVER_FILES:-$root/lib/vulkan/software.json}"
+export VK_ICD_FILENAMES="${VK_ICD_FILENAMES:-$VK_DRIVER_FILES}"
 export LP_NUM_THREADS="${LP_NUM_THREADS:-2}"
 '''
-    return (text + 'cd -- "$root"\nexec ./OpenNeoUA "$@"\n').encode()
+    return (text + 'cd -- "$root"\nexec ./bin/OpenNeoUA_Engine "$@"\n').encode()
 
 
 def ownership_candidates(path):
@@ -329,13 +339,14 @@ def package_provenance(path):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--source', required=True, type=Path)
-    parser.add_argument('--binary', required=True, type=Path)
+    parser.add_argument('--binary', required=True, type=Path, help='built OpenNeoUA_Engine')
     parser.add_argument('--output', required=True, type=Path)
     parser.add_argument('--epoch', required=True, type=int)
     parser.add_argument('--library-root', action='append', default=[], type=Path,
                         help='Additional trusted library root; standard /lib and /usr/lib are always allowed')
-    parser.add_argument('--mesa-swrast', type=Path, help='Optional explicit swrast_dri.so path')
-    parser.add_argument('--mesa-glx', type=Path, help='Optional GLX vendor override; defaults beside dri/')
+    parser.add_argument('--software-vulkan', type=Path, metavar='MANIFEST',
+                        help='Also bundle a software Vulkan driver, by its manifest: '
+                             '/usr/share/vulkan/icd.d/lvp_icd.x86_64.json')
     args = parser.parse_args()
     if platform.system() != 'Linux' or platform.machine() not in ('x86_64', 'amd64'):
         parser.error('Build this runtime archive on its Linux x86_64/glibc host')
@@ -344,12 +355,15 @@ def main():
         if Path(str(output) + suffix).exists():
             raise FileExistsError(str(output) + suffix)
     roots = [Path('/lib'), Path('/lib64'), Path('/usr/lib'), *args.library_root]
-    closure = collect_dependencies(binary, roots, args.mesa_swrast, args.mesa_glx)
-    entries = {}
-    add_file(entries, 'OpenNeoUA', binary, executable=True)
-    add_bytes(entries, 'run-openneoua.sh', launcher(bool(args.mesa_swrast)), executable=True)
+    entries, extra = {}, []
+    if args.software_vulkan:
+        *extra, manifest = software_vulkan(args.software_vulkan, roots)
+        add_bytes(entries, 'lib/vulkan/software.json', manifest)
+    closure = collect_dependencies(binary, roots, extra)
+    add_file(entries, 'bin/OpenNeoUA_Engine', binary, executable=True)
+    add_bytes(entries, 'run-openneoua.sh', start_script(bool(args.software_vulkan)), executable=True)
     for name, path in select_source(source).items():
-        add_file(entries, 'Data/' + name, path, executable=path.suffix == '.sh')
+        add_file(entries, name, path, executable=path.suffix == '.sh')
     for record in closure['libraries']:
         path = Path(record['source'])
         add_file(entries, record['destination'], path)
@@ -360,10 +374,10 @@ def main():
     info = {'format': 1, 'source_date_epoch': args.epoch, 'architecture': platform.machine(),
             'os_release': platform.freedesktop_os_release(),
             'source_revision': os.environ.get('GITHUB_SHA', os.environ.get('SOURCE_REVISION', 'uncommitted-candidate')),
-            'binary_sha256': digest(binary), 'software_gl': bool(args.mesa_swrast), **closure,
+            'binary_sha256': digest(binary), 'software_vulkan': bool(args.software_vulkan), **closure,
             'files': {name: entry['sha256'] for name, entry in sorted(entries.items())},
             'retail_data_included': False,
-            'compatibility': 'Host glibc/loader, kernel and X server remain required. DT_NEEDED closure plus explicit Mesa modules is not universal plugin discovery or gameplay validation.'}
+            'compatibility': 'Host glibc/loader, kernel and X server remain required. DT_NEEDED closure plus an explicit Vulkan driver is not universal plugin discovery or gameplay validation.'}
     add_bytes(entries, 'RUNTIME-INFO.json', (json.dumps(info, indent=2, sort_keys=True) + '\n').encode())
     write_archive(entries, output, args.epoch)
     receipt = {'archive': output.name, 'bytes': output.stat().st_size, 'sha256': digest(output),

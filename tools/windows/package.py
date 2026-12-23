@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Package clean source and a MinGW PE binary with its recursive DLL closure."""
+"""Package clean source with the built engine, its recursive DLL closure and the launcher
+in their places."""
 import argparse
 import hashlib
 import importlib.util
@@ -66,38 +67,44 @@ def closure(binary, dll_dir, system_dir, inspect):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--source', type=Path, required=True)
-    parser.add_argument('--binary', type=Path, required=True)
+    parser.add_argument('--binary', type=Path, required=True, help='built OpenNeoUA_Engine.exe')
+    parser.add_argument('--launcher', type=Path, required=True, help='built OpenNeoUA.exe')
     parser.add_argument('--prefix', type=Path, required=True, help='Official MSYS2 mingw64 prefix')
     parser.add_argument('--output', type=Path, required=True)
     args = parser.parse_args()
-    source, binary, prefix, output = (p.resolve() for p in (args.source, args.binary, args.prefix, args.output))
-    if output.is_relative_to(source) or binary.is_relative_to(source) or output.exists():
-        parser.error('Use a new external output and an external build binary')
+    source, binary, launcher, prefix, output = (p.resolve() for p in (args.source, args.binary, args.launcher, args.prefix, args.output))
+    if any(p.is_relative_to(source) for p in (output, binary, launcher)) or output.exists():
+        parser.error('Use a new external output and external build binaries')
     if os.name != 'nt':
         parser.error('Package on Windows so system DLL resolution is checked against the target OS')
-    with binary.open('rb') as stream:
-        if stream.read(2) != b'MZ':
-            parser.error('Expected a Windows PE executable')
+    for built in (binary, launcher):
+        with built.open('rb') as stream:
+            if stream.read(2) != b'MZ':
+                parser.error('Expected a Windows PE executable: ' + str(built))
     objdump = prefix / 'bin/objdump.exe'
     def inspect(path):
         return subprocess.check_output([str(objdump), '-p', str(path)], text=True, timeout=30)
-    files, graph = closure(binary, prefix / 'bin', Path(os.environ['SystemRoot']) / 'System32', inspect)
-    selected = {'OpenNeoUA-windows/' + p.name: p for p in files.values()}
+    system = Path(os.environ['SystemRoot']) / 'System32'
+    files, graph = closure(binary, prefix / 'bin', system, inspect)
+    if len(closure(launcher, prefix / 'bin', system, inspect)[0]) != 1:
+        parser.error('The launcher needs MinGW DLLs, which are only in bin')
+    selected = {'OpenNeoUA-windows/bin/' + p.name: p for p in files.values()}
+    selected['OpenNeoUA-windows/OpenNeoUA.exe'] = launcher
     for name in source_package.ROOT_FILES:
         if (source / name).is_file():
-            selected['OpenNeoUA-windows/Data/' + name] = source / name
+            selected['OpenNeoUA-windows/' + name] = source / name
     for name in source_package.ROOT_DIRS:
         root = source / name
         if not root.exists():
             continue
         for path in root.rglob('*'):
-            if path.is_file() and '__pycache__' not in path.parts and path.suffix not in ('.pyc', '.pyo'):
+            if path.is_file() and not source_package.is_generated(path.relative_to(source)):
                 if path.is_symlink() or not path.resolve().is_relative_to(source):
                     parser.error('Source symlink/escape: ' + str(path))
                 relative = path.relative_to(source).as_posix()
-                if relative.lower() == 'scripts/startup.scr':
+                if relative.lower() == source_package.RETAIL_SCRIPT:
                     parser.error('Retail data is not permitted in this source/binary package')
-                selected['OpenNeoUA-windows/Data/' + relative] = path
+                selected['OpenNeoUA-windows/' + relative] = path
     # Preserve the official toolchain's license corpus rather than guessing
     # license ownership from DLL names. It contains no runtime/account data.
     licenses = prefix / 'share/licenses'
@@ -114,7 +121,7 @@ def main():
     hashes = {name: digest(path) for name, path in sorted(selected.items())}
     info = {'format': 1, 'platform': 'windows-x86_64',
             'source_revision': os.environ.get('GITHUB_SHA', os.environ.get('SOURCE_REVISION', 'uncommitted-candidate')),
-            'binary_sha256': digest(binary), 'files': hashes, 'dll_import_graph': graph,
+            'binary_sha256': digest(binary), 'launcher_sha256': digest(launcher), 'files': hashes, 'dll_import_graph': graph,
             'retail_data_included': False, 'runtime_tested_by_packager': False,
             'license_scope': 'Official MSYS2 prefix license corpus'}
     output.parent.mkdir(parents=True, exist_ok=True)
@@ -127,7 +134,6 @@ def main():
         for name, path in sorted(selected.items()):
             add(archive, name, path.read_bytes())
         add(archive, 'OpenNeoUA-windows/BUILD-INFO.json', json.dumps(info, indent=2).encode())
-        add(archive, 'OpenNeoUA-windows/run-openneoua.cmd', b'@echo off\r\ncd /d "%~dp0"\r\nOpenNeoUA.exe %*\r\n')
     with zipfile.ZipFile(output) as archive:
         if archive.testzip() is not None:
             raise ValueError('Package CRC verification failed')
@@ -135,7 +141,7 @@ def main():
             if hashlib.sha256(archive.read(name)).hexdigest() != sha:
                 raise ValueError('Packaged payload changed: ' + name)
     receipt = {'archive': output.name, 'bytes': output.stat().st_size, 'sha256': digest(output),
-               'binary_sha256': info['binary_sha256'], 'binary_and_dll_count': len(files), 'files': len(selected) + 2}
+               'binary_sha256': info['binary_sha256'], 'binary_and_dll_count': len(files), 'files': len(selected) + 1}
     output.with_suffix('.zip.json').write_text(json.dumps(receipt, indent=2) + '\n')
     output.with_suffix('.zip.sha256').write_text(receipt['sha256'] + '  ' + output.name + '\n')
     print(json.dumps(receipt, indent=2))

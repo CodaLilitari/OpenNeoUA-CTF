@@ -18,11 +18,12 @@ export TMP="$TEMP"
 # differ), else "unknown" (tools/source-revision.sh).
 revision=$(bash "$source_root/tools/source-revision.sh" "$source_root")
 
-cmake -S "$source_root/src" -B "$lab/engine" -G Ninja \
+cmake -S "$source_root/Data/src" -B "$lab/engine" -G Ninja \
+  -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ -DCMAKE_EXE_LINKER_FLAGS=-fuse-ld=lld \
   -DCMAKE_BUILD_TYPE=Release '-DCMAKE_CXX_FLAGS_RELEASE=-O2 -DNDEBUG' \
-  -DOPENNEOUA_AGENT_FORK=six-factions -DOPENNEOUA_AGENT_REVISION="$revision" \
+  -DOPENNEOUA_AGENT_FORK=openneoua-ctf -DOPENNEOUA_AGENT_REVISION="$revision" \
   2>&1 | tee "$lab/logs/configure-engine.log"
-cmake --build "$lab/engine" --parallel "$jobs" 2>&1 | tee "$lab/logs/build-engine.log"
+cmake --build "$lab/engine" --parallel "$jobs" --target OpenNeoUA_Engine OpenNeoUA 2>&1 | tee "$lab/logs/build-engine.log"
 cmake -S "$source_root/tests" -B "$lab/tests" -G Ninja -DCMAKE_BUILD_TYPE=Debug \
   -DOPENNEOUA_TRANSPORT_TEST=ON -DOPENNEOUA_AGENT_BRIDGE_TEST=ON -DOPENNEOUA_ENET_TEST=ON -DOPENNEOUA_ENET_ZND_TEST=ON \
   2>&1 | tee "$lab/logs/configure-tests.log"
@@ -34,6 +35,6 @@ python -B "$source_root/tests/test_faction_audio_manifest.py" -v 2>&1 | tee "$la
 python -B "$source_root/tests/test_source_revision.py" -v 2>&1 | tee "$lab/logs/source-revision-tests.log"
 python -B "$source_root/tests/test_windows_package.py" -v 2>&1 | tee "$lab/logs/package-tests.log"
 python -B "$source_root/tools/windows/package.py" --source "$source_root" \
-  --binary "$lab/engine/OpenNeoUA.exe" --prefix "$MINGW_PREFIX" \
+  --binary "$lab/engine/OpenNeoUA_Engine.exe" --launcher "$lab/engine/OpenNeoUA.exe" --prefix "$MINGW_PREFIX" \
   --output "$lab/package/OpenNeoUA-windows-x86_64.zip" \
   2>&1 | tee "$lab/logs/package.log"

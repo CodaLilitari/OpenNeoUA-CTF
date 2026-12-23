@@ -29,17 +29,17 @@ class RuntimeBundleTests(unittest.TestCase):
     def test_ldd_resolves_transitive_paths_without_virtual_object(self):
         result = bundle.parse_ldd('''
  linux-vdso.so.1 (0x00007ffe)
- libSDL2-2.0.so.0 => /usr/lib/libSDL2-2.0.so.0 (0x00007fff)
+ libSDL3.so.0 => /usr/lib/libSDL3.so.0 (0x00007fff)
  libfoo.so.2 => /opt/library space/libfoo.so.2 (0x00008fff)
  /lib64/ld-linux-x86-64.so.2 (0x00000001)
 ''')
         self.assertEqual(result, {
-            'libSDL2-2.0.so.0': Path('/usr/lib/libSDL2-2.0.so.0'),
+            'libSDL3.so.0': Path('/usr/lib/libSDL3.so.0'),
             'libfoo.so.2': Path('/opt/library space/libfoo.so.2'),
             'ld-linux-x86-64.so.2': Path('/lib64/ld-linux-x86-64.so.2')})
 
     def test_unresolved_or_unrecognized_ldd_output_fails_closed(self):
-        for text in ['libSDL2.so => not found', 'not a dynamic executable',
+        for text in ['libSDL3.so => not found', 'not a dynamic executable',
                      'libbad.so => relative/libbad.so (0x1)', 'unexpected diagnostic']:
             with self.subTest(text=text), self.assertRaises(ValueError):
                 bundle.parse_ldd(text)
@@ -49,7 +49,7 @@ class RuntimeBundleTests(unittest.TestCase):
                      'libresolv.so.2', 'libnss_files.so.2', 'ld-linux-x86-64.so.2',
                      'libmvec.so.1', 'libthread_db.so.1']:
             self.assertTrue(bundle.is_host_runtime(name), name)
-        for name in ['libnss3.so', 'libSDL2-2.0.so.0', 'libstdc++.so.6', 'libLLVM-15.so.1']:
+        for name in ['libnss3.so', 'libSDL3.so.0', 'libstdc++.so.6', 'libLLVM-15.so.1']:
             self.assertFalse(bundle.is_host_runtime(name), name)
 
     def test_glibc_package_ownership_excludes_unlisted_runtime_component(self):
@@ -60,12 +60,12 @@ class RuntimeBundleTests(unittest.TestCase):
     def test_elf_metadata_rejects_bound_search_path_or_nonstandard_loader(self):
         info = bundle.parse_readelf('''
   [Requesting program interpreter: /lib64/ld-linux-x86-64.so.2]
- 0x0000000000000001 (NEEDED) Shared library: [libSDL2-2.0.so.0]
+ 0x0000000000000001 (NEEDED) Shared library: [libSDL3.so.0]
  0x000000000000000f (RPATH) Library rpath: [/home/builder/private-libs]
  0x000000000000000e (SONAME) Library soname: [sample.so]
   Name: GLIBC_2.34  Flags: none
 ''')
-        self.assertEqual(info['needed'], ['libSDL2-2.0.so.0'])
+        self.assertEqual(info['needed'], ['libSDL3.so.0'])
         self.assertEqual(info['glibc_versions'], ['GLIBC_2.34'])
         with self.assertRaises(ValueError):
             bundle.validate_metadata(info, executable=True)
@@ -135,9 +135,13 @@ class RuntimeBundleTests(unittest.TestCase):
 
     def test_source_rejects_retail_startup_script(self):
         source = self.root / 'source'
-        (source / 'Scripts').mkdir(parents=True)
+        (source / 'Data/Scripts').mkdir(parents=True)
+        (source / 'Data/Build').mkdir()
         (source / 'README.md').write_text('source')
-        (source / 'Scripts/STARTUP.SCR').write_text('retail')
+        (source / 'Data/Scripts/Startup.cfg').write_text('ours')
+        (source / 'Data/Build/OpenNeoUA_Engine').write_text('built')
+        self.assertEqual(list(bundle.select_source(source)), ['Data/Scripts/Startup.cfg', 'README.md'])
+        (source / 'Data/Scripts/STARTUP.SCR').write_text('retail')
         with self.assertRaises(ValueError):
             bundle.select_source(source)
 
@@ -147,6 +151,24 @@ class RuntimeBundleTests(unittest.TestCase):
         (source / 'tools/node_modules/generated.js').write_text('generated')
         with self.assertRaises(ValueError):
             bundle.select_source(source)
+
+    def test_software_vulkan_manifest_names_the_bundled_driver(self):
+        libs = self.root / 'lib'
+        (libs / 'x86_64-linux-gnu').mkdir(parents=True)
+        driver, loader = libs / 'x86_64-linux-gnu/libvulkan_lvp.so', libs / 'x86_64-linux-gnu/libvulkan.so.1'
+        manifest = self.root / 'lvp_icd.json'
+        for named in ('libvulkan_lvp.so', str(driver)):
+            manifest.write_text('{"file_format_version": "1.0.0", "ICD": {"library_path": "%s", "api_version": "1.4"}}' % named)
+            driver.unlink(missing_ok=True)
+            with self.assertRaises(ValueError):
+                bundle.software_vulkan(manifest, [libs])
+            driver.write_bytes(b'driver')
+            loader.write_bytes(b'loader')
+            first, second, text = bundle.software_vulkan(manifest, [libs])
+            self.assertEqual(first, (driver.resolve(), 'lib/libvulkan_lvp.so'))
+            self.assertEqual(second, (loader.resolve(), 'lib/libvulkan.so.1'))
+            # Next to lib/vulkan/software.json, one folder up.
+            self.assertIn(b'"library_path": "../libvulkan_lvp.so"', text)
 
     def test_wrong_architecture_is_rejected_before_external_inspection(self):
         binary = self.root / 'foreign-elf'
@@ -160,7 +182,7 @@ class RuntimeBundleTests(unittest.TestCase):
         outside = self.root / 'outside'
         outside.mkdir()
         try:
-            (source / 'Scripts').symlink_to(outside, target_is_directory=True)
+            (source / 'Data').symlink_to(outside, target_is_directory=True)
         except OSError as error:
             self.skipTest(f'symlinks unavailable: {error}')
         with self.assertRaises(ValueError):
@@ -192,17 +214,19 @@ class RuntimeBundleTests(unittest.TestCase):
     def test_launcher_uses_its_own_directory_and_forwards_arguments(self):
         folder = self.root / 'runtime with spaces'
         folder.mkdir()
-        (folder / 'run-openneoua.sh').write_bytes(bundle.launcher(software=True))
-        executable = folder / 'OpenNeoUA'
-        executable.write_text('#!/bin/sh\nprintf "%s\\n" "$PWD" "$LD_LIBRARY_PATH" "$LIBGL_DRIVERS_PATH" "$LP_NUM_THREADS" "$1"\n')
+        (folder / 'run-openneoua.sh').write_bytes(bundle.start_script(software=True))
+        (folder / 'bin').mkdir()
+        executable = folder / 'bin/OpenNeoUA_Engine'
+        executable.write_text('#!/bin/sh\nprintf "%s\\n" "$PWD" "$LD_LIBRARY_PATH" "$VK_DRIVER_FILES" "$LP_NUM_THREADS" "$1"\n')
         executable.chmod(0o755)
         env = os.environ.copy()
-        env.pop('LP_NUM_THREADS', None)
+        for name in ('LP_NUM_THREADS', 'VK_DRIVER_FILES', 'VK_ICD_FILENAMES'):
+            env.pop(name, None)
         env['LD_LIBRARY_PATH'] = '/existing/path'
         result = subprocess.run(['sh', str(folder / 'run-openneoua.sh'), 'argument with spaces'],
                                 cwd=self.root, env=env, capture_output=True, text=True, timeout=10, check=True)
         self.assertEqual(result.stdout.splitlines(), [str(folder), str(folder / 'lib') + ':/existing/path',
-            str(folder / 'lib/dri'), '2', 'argument with spaces'])
+            str(folder / 'lib/vulkan/software.json'), '2', 'argument with spaces'])
 
     @unittest.skipUnless(sys.platform == 'linux' and shutil.which('readelf') and shutil.which('ldd'),
                          'requires Linux ELF tools')

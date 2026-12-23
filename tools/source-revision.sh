@@ -3,7 +3,7 @@
 # session.json, for the source tree at $1 (by default the tree that holds
 # this script). tools/linux/build.sh and tools/windows/build.sh pass it on.
 #
-# CI exports GITHUB_SHA, which src/CMakeLists.txt also uses as its default.
+# CI exports GITHUB_SHA, which Data/src/CMakeLists.txt also uses as its default.
 # A local build names the git commit of the tree itself, marked -dirty when
 # tracked files differ from it. A tree that is not the top of a git work tree
 # prints "unknown": an exported or copied tree can sit inside some other
