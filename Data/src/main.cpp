@@ -550,15 +550,14 @@ int ProcessMenuFrame()
 // unit (some code divides by it) and at most 256 units (1/4 s), so a stall
 // such as alt-tab cannot become one giant physics step.
 //
-// Netplay keeps the original +1 bias per frame: the network flush and sync
-// code was written around it.
+// A network game counts every frame in full, because the clocks of all players
+// have to follow real time; the units take shorter steps themselves (Process in
+// yw.cpp). It used to add 1 to every frame. That made a player with 240 frames a
+// second a fifth faster than one with 30, units, energy and all.
 int32_t FrameClockDelta(int32_t measured)
 {
     const bool netGame = GameScreenMode == GAME_SCREEN_MODE_GAME && ypaworld && ypaworld->_isNetGame;
-    if ( netGame )
-        return measured + 1;
-
-    return std::max(1, std::min(measured, 256));
+    return std::max(1, netGame ? measured : std::min(measured, 256));
 }
 
 // Frame-rate cap while nobody is watching. A window in the background or the
