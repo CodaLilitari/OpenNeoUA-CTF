@@ -343,7 +343,7 @@ multiplayer, the engine looks up a unit's sounds in this order:
 1. any explicit unit-specific pack;
 2. the owner's default pack: `black-sect-mp` (5), `sulgogars-mp` (2),
    `ghorkov-mp` (6) or `taerkasten-mp` (4) (`FactionPackRoot` in
-   `src/world/speech.cpp`);
+   `Data/src/world/speech.cpp`);
 3. the vanilla voice, when the pack has no file for the event.
 
 `tests/test_faction_audio_manifest.py` checks that every pack file matches its

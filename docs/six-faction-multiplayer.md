@@ -68,10 +68,10 @@ datagrams only from its host, which relays every peer's traffic, so a client
 keeps no bucket of its own.
 
 Modernization status: protocol versioning, resume tokens, and rate limiting
-above are on the wire today. The Phase 2 wire envelope (`src/game/yw_wire.h`)
-and the Phase 3 delta codec (`src/world/delta_wire.h`, ForkDiff wire format)
+above are on the wire today. The Phase 2 wire envelope (`Data/src/game/yw_wire.h`)
+and the Phase 3 delta codec (`Data/src/world/delta_wire.h`, ForkDiff wire format)
 are implemented and unit-tested but not yet cut over. `NetTick`
-(`src/world/net_tick.h`) only paces the batched broadcast flushes, and no
+(`Data/src/world/net_tick.h`) only paces the batched broadcast flushes, and no
 network traffic runs at its 50 ms (20 Hz) default step: a match flushes every
 `flush_time_norm` (200 ms), or every 1500 ms while a silent peer has slowed
 the net (`SPEED_DOWN_NET`, set after 7 s without a message from a player),
@@ -82,8 +82,8 @@ a directed send flushes the buffer at once. The 400 ms remote-mode periods in
 any connection exists. The transport still runs ZNDNet struct
 packets until the ENet swap (Phase 1) is built and accepted on a toolchain
 machine. Phase 1 transport now exists beside it: vendored ENet 1.3.18
-(`src/third_party/enet`) behind `INetTransport`/`EnetTransport`
-(`src/netlib/transport.h`, `enet_transport.h`) with the same handshake,
+(`Data/src/third_party/enet`) behind `INetTransport`/`EnetTransport`
+(`Data/src/netlib/transport.h`, `enet_transport.h`) with the same handshake,
 resume-token, and two-channel contract, loopback-verified by
 `test_enet_transport` (`OPENNEOUA_ENET_TEST=ON`, no SDL needed). The `windp`
 provider still drives ZNDNet by default; set `OPENNEOUA_TRANSPORT=enet` to

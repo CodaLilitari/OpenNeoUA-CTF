@@ -38,7 +38,7 @@ screen refuses spaces, ZNDNet cuts names to 20 characters, and callsigns must
 be unique. An invalid spec is reported on stderr and in `env/ypa_log.txt`,
 and the process then plays as a normal player.
 
-Each faction plays differently (weights in `src/world/net_bot.h`):
+Each faction plays differently (weights in `Data/src/world/net_bot.h`):
 Resistance balanced; Ghorkov heavy conquest squads; Mykonian radar/recon and
 ranged pressure; Taerkasten fortified turtle-then-counter; Black Sect
 opportunistic sector theft; Sulgogars swarm with their biological roster and
@@ -82,11 +82,11 @@ Headers (all SDL-free, covered by standalone tests):
 
 | File | Contents |
 | --- | --- |
-| [fork_rng.h](../src/world/fork_rng.h) | Per-world splitmix64 RNG; state is one `uint64_t`, serialized with the snapshot |
-| [fork_snapshot.h](../src/world/fork_snapshot.h) | `WorldState` (sector grid + gid-sorted units), strict binary encode/decode, FNV-1a hash |
-| [fork.h](../src/world/fork.h) | `Fork::Create/ForkFrom/Capture/Restore/Step/Observe/Diff/TryCommit/Discard`, `ForkConfig` limits, `ForkRegistry` budget, fog checks (`UnitVisibleTo`, `SensorView`) and `VisibleWorld` |
-| [fork_protocol.h](../src/agent/fork_protocol.h) | `fork_create/step/observe/commit/discard` on the existing bounded agent line protocol |
-| [net_bot.h](../src/world/net_bot.h) | Faction profiles, difficulty, fog-filtered decisions, fork lookahead, roster fill, lifecycle, chat rules |
+| [fork_rng.h](../Data/src/world/fork_rng.h) | Per-world splitmix64 RNG; state is one `uint64_t`, serialized with the snapshot |
+| [fork_snapshot.h](../Data/src/world/fork_snapshot.h) | `WorldState` (sector grid + gid-sorted units), strict binary encode/decode, FNV-1a hash |
+| [fork.h](../Data/src/world/fork.h) | `Fork::Create/ForkFrom/Capture/Restore/Step/Observe/Diff/TryCommit/Discard`, `ForkConfig` limits, `ForkRegistry` budget, fog checks (`UnitVisibleTo`, `SensorView`) and `VisibleWorld` |
+| [fork_protocol.h](../Data/src/agent/fork_protocol.h) | `fork_create/step/observe/commit/discard` on the existing bounded agent line protocol |
+| [net_bot.h](../Data/src/world/net_bot.h) | Faction profiles, difficulty, fog-filtered decisions, fork lookahead, roster fill, lifecycle, chat rules |
 
 Semantics:
 
@@ -170,7 +170,7 @@ Semantics:
   that layout costs 6.3 ms a Veteran think (6.6 ms before).
 
 Engine bridge: `ForkBridge::CaptureWorldState` / `ValidateActions`
-(`src/game/yw_fork.cpp`) translate the live `NC_STACK_ypaworld` (sectors via
+(`Data/src/game/yw_fork.cpp`) translate the live `NC_STACK_ypaworld` (sectors via
 `Sectors()`, unit hierarchy via `_unitsList`/`_kidList`) into fork state.
 `Fork::Step` is an abstract planning model (move, attack, create, build on
 sector energy), not the engine's physics or combat; forks rank options, they
@@ -248,14 +248,14 @@ Bot processes now set `NC_STACK_yparobo::_botControlled` from
 old behaviour (`!getBACT_inputting()`); the robo override returns true for
 bot-controlled stations, and both the generic `AI_layer1`/`AI_layer2`
 dispatch and robo `AI_layer1`/`AI_layer3` honour it
-(`World::NetBot::StationUsesNativeAI` in `src/world/net_bot.h`).
+(`World::NetBot::StationUsesNativeAI` in `Data/src/world/net_bot.h`).
 Human-controlled stations keep the exact original player path; the only
 behaviour change is inside `-bot` processes.
 
 ## Station buildings in network games
 
 The native station AI builds radar, power and flak buildings (`buildRadar`,
-`buildPower`, `buildSafe` in `src/game/yparobo_ai.cpp`). Before bots it never
+`buildPower`, `buildSafe` in `Data/src/game/yparobo_ai.cpp`). Before bots it never
 ran in a network game, and these paths started a construction without
 telling the peers: they got the building's guns when it completed
 (`UAMSG_BUILDINGVHCL`) but never the building. Every building a station
@@ -269,12 +269,12 @@ neither the station AI nor player commands.
 
 A peer checks the building against its own copy of the world and can refuse
 what the owner started (`World::BuildStart::Check` in
-`src/world/build_start.h` lists the reasons; sector ownership is not one of
+`Data/src/world/build_start.h` lists the reasons; sector ownership is not one of
 them). A refusal is final: nothing retries it and no message carries sector
 state, so that peer keeps the cell as it was and later gets only the guns.
 When a construction completes, each process that runs it destroys the units
 the new building covers, in a network game only its own
-(`World::BuildComplete` in `src/world/build_complete.h`): a unit's owner
+(`World::BuildComplete` in `Data/src/world/build_complete.h`): a unit's owner
 sends the `UAMSG_DEAD` the others apply, and a peer leaves alone the
 builder's guns, which can reach it before its own copy of the construction
 completes. A peer that refused the building destroys none of its units

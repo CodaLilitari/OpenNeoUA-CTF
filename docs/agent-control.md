@@ -85,8 +85,8 @@ use `game_mouse_move` with `dx`/`dy` when a camera turn is intended.
 
 The optional `OPENNEOUA_AGENT_MOUSE_TEST=ON` CMake test (together with
 `OPENNEOUA_AGENT_BRIDGE_TEST=ON`) checks this event order, release and bounds in
-a hidden native OpenGL window. It requires a working video driver; on Linux,
-run its CTest invocation under Xvfb. The ordinary file/queue tests do not require
+a hidden window with the engine's own renderer. It requires a Vulkan driver; on
+Linux, run its CTest invocation under Xvfb. The ordinary file/queue tests do not require
 a display.
 
 ## Lobby and network state
