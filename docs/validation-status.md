@@ -20,17 +20,20 @@ pass.
   with the units of every player counted on both sides. His version: from the start each
   player has 13 and 14 units too many of the other one; after 200 seconds one asks the other
   for a full update, and three turrets of a Host Station are lost by it. A new Mykonian radar
-  station loses its gun when the other player's game hangs for two seconds meanwhile. The
+  station loses its gun when the other player's game hangs for a few seconds meanwhile. The
   branch: the same units with the same numbers on both sides the whole time, no update.
 - Six players, five of them bots at Veteran, 20 minutes on the six-faction version of The
   Artificial: no update was needed, and nobody missed a unit. The host got 21 packets a second
   from one player at most; the limit is 200.
-- By hand at 640x480 and 1280x720: joining by address, a wrong address, no host, joining a
-  match that has started, two players with the same name (the second one gets a number
+- By hand at 640x480 and 1280x720: joining by address, a wrong address and its correction, no
+  host, joining a match that has started, two players with the same name (the second one gets a number
   behind it), leaving, a second game with the roles swapped,
   the six-player lobby with the Black Sect and the Sulgogars, and the lobby of a map of the
   original game next to TeuZzZ's, which looks the same.
-- @@NETASAN@@
+- Two players on Under the Gun, one of them a bot, for half an hour under the address checker,
+  with fights around a Host Station: nothing found, no update needed, the same scores on both
+  sides.
+- The switch for the voices: with it a Taerkasten bot used the new files, without it none.
 - Two players on The Artificial, one with the Linux build and one with the Windows build under
   Wine, for four and a half minutes, with new units and a new building: the same units with
   the same numbers and the same energy on both sides.
