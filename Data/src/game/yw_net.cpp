@@ -1169,9 +1169,10 @@ void yw_HandleNetMsg(NC_STACK_ypaworld *yw)
                     if ( usr->netLevelID )
                         yw->SendCRC(usr->netLevelID);
 
-                    const int64_t plid = yw->_netDriver->GetPlayerCount();
-
-                    if ( UserData::TNetPlayerLobbyData *row = yw_netLobbyRow(usr, plid - 1) )
+                    // Not simply the last row: when two players join together, both are
+                    // in the list before the first of them is announced here.
+                    if ( UserData::TNetPlayerLobbyData *row =
+                             yw_netLobbyRow(usr, yw->_netDriver->GetPlayerIndex(recvMsg.senderName)) )
                     {
                         row->Name = recvMsg.senderName;
                         row->Welcomed = true;
