@@ -610,6 +610,10 @@ int ProcessNextFrame()
         ypaworld->setYW_dontRender(true);
         System::Frames.SetFrameRateLimit(0);
 
+        // An effect ends when it is drawn, so here they would pile up.
+        if ( simulateTime % 1024 == 0 )
+            ypaworld->_transientVPs.clear();
+
         simulateTime -= input_states.Period;
         if ( ypaworld->_arena.Decided() )
             return 0;
