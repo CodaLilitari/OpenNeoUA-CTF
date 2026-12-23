@@ -226,9 +226,23 @@ enum OPENUA_STRING
 
     // GEM notifications for fine-grained Weapon energy upgrades.
 
+    // Options menu: voices of the factions in network games. The number is far behind all
+    // others, so that it stays the same whatever is appended to this list.
+    OUA_FACTION_VOICES = 3950,
+
     // Cruiser extension. Appended to preserve every existing OpenNeoUA string ID.
     OUA_VS_CRUISER = 3166,
 
+
+    // Why joining a network game failed. Their numbers start far behind all others, so
+    // that they stay the same whatever is appended to this list.
+    OUA_NET_JOIN_FAILED = 3940,
+    OUA_NET_JOIN_ADDRESS,
+    OUA_NET_JOIN_NO_ANSWER,
+    OUA_NET_JOIN_FULL,
+    OUA_NET_JOIN_NAME,
+    OUA_NET_JOIN_VERSION,
+    OUA_NET_JOIN_DROPPED,
 
     // Visual-only toggle for the vanilla RAND map boundary walls.
     OUA_HIDE_MAP_BORDER_WALLS = 3169,
@@ -296,6 +310,45 @@ enum OPENUA_STRING
     OUA_PRESET_WRITE_FAILED,
     OUA_PRESET_OVERWRITE,
 
+    // Arenas: world/arena.h. Their numbers start far behind all others, so that they
+    // stay the same whatever is appended to this list.
+    OUA_ARENA = 3900,
+    OUA_ARENA_EASY,
+    OUA_ARENA_NORMAL,
+    OUA_ARENA_HARD,
+    OUA_ARENA_OWNER_FORMAT,
+    OUA_ARENA_SKILL_FORMAT,
+    OUA_ARENA_START,
+    OUA_ARENA_PAGE_FORMAT,
+    OUA_ARENA_SIZE_FORMAT,
+    OUA_ARENA_PROTOTYPE,
+    OUA_ARENA_NO_MAPS,
+    OUA_ARENA_YOU_WIN,
+    OUA_ARENA_WINS,
+    OUA_ARENA_YOU_LOSE,
+    // Capture the Flag
+    OUA_ARENA_CTF,
+    OUA_ARENA_DEATHMATCH,
+    OUA_ARENA_LIMIT_FORMAT,
+    OUA_ARENA_NO_LIMIT,
+    OUA_ARENA_YOU_TOOK,
+    OUA_ARENA_YOURS_TAKEN,
+    OUA_ARENA_TAKEN,
+    OUA_ARENA_YOURS_BACK,
+    OUA_ARENA_BACK,
+    OUA_ARENA_YOU_SCORED,
+    OUA_ARENA_SCORED,
+    OUA_ARENA_SCORED_YOURS,
+    OUA_ARENA_OF_RESISTANCE,        // one for each faction, in the order of World::OWNERID
+    OUA_ARENA_OF_SULGOGAR,
+    OUA_ARENA_OF_MYKONIAN,
+    OUA_ARENA_OF_TAERKASTEN,
+    OUA_ARENA_OF_BLACK_SECT,
+    OUA_ARENA_OF_GHORKOV,
+
+    // Only in this fork.
+    OUA_NET_SAVE_DISABLED = 3960,
+
     // Database and workshop share these player-facing labels.
     OUA_WORKSHOP = 3300,
     OUA_DB_TYPE,
@@ -359,49 +412,6 @@ enum OPENUA_STRING
     OUA_ABILITY_CAST_HERE,
     OUA_ABILITY_DARK_SECTOR,
     OUA_ABILITY_COOLDOWN,
-    // Six-faction fork. Appended to preserve existing IDs.
-    OUA_NET_SAVE_DISABLED,
-    OUA_FACTION_VOICES,
-    // Arenas: world/arena.h
-    OUA_ARENA,
-    OUA_ARENA_CTF,
-    OUA_ARENA_DEATHMATCH,
-    OUA_ARENA_EASY,
-    OUA_ARENA_NORMAL,
-    OUA_ARENA_HARD,
-    OUA_ARENA_OWNER_FORMAT,
-    OUA_ARENA_SKILL_FORMAT,
-    OUA_ARENA_LIMIT_FORMAT,
-    OUA_ARENA_NO_LIMIT,
-    OUA_ARENA_START,
-    OUA_ARENA_PAGE_FORMAT,
-    OUA_ARENA_SIZE_FORMAT,
-    OUA_ARENA_PROTOTYPE,
-    OUA_ARENA_NO_MAPS,
-    OUA_ARENA_YOU_TOOK,
-    OUA_ARENA_YOURS_TAKEN,
-    OUA_ARENA_TAKEN,
-    OUA_ARENA_YOURS_BACK,
-    OUA_ARENA_BACK,
-    OUA_ARENA_YOU_SCORED,
-    OUA_ARENA_SCORED,
-    OUA_ARENA_SCORED_YOURS,
-    OUA_ARENA_YOU_WIN,
-    OUA_ARENA_WINS,
-    OUA_ARENA_YOU_LOSE,
-    OUA_ARENA_OF_RESISTANCE,        // one for each faction, in the order of World::OWNERID
-    OUA_ARENA_OF_SULGOGAR,
-    OUA_ARENA_OF_MYKONIAN,
-    OUA_ARENA_OF_TAERKASTEN,
-    OUA_ARENA_OF_BLACK_SECT,
-    OUA_ARENA_OF_GHORKOV,
-    OUA_NET_JOIN_FAILED,
-    OUA_NET_JOIN_ADDRESS,
-    OUA_NET_JOIN_NO_ANSWER,
-    OUA_NET_JOIN_FULL,
-    OUA_NET_JOIN_NAME,
-    OUA_NET_JOIN_VERSION,
-    OUA_NET_JOIN_DROPPED,
     OUA_STRING_MAX
 };
 
