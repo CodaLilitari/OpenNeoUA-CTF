@@ -49,7 +49,7 @@ not the compatibility check. This separates incompatible protocols; it does not
 authenticate players or change the inherited peer-trust design.
 
 The handshake also carries a little-endian U16 wire protocol version
-(`World::NetProtocol::ProtoVer`, currently 1) after the player name. Hosts
+(`World::NetProtocol::ProtoVer`, currently 2) after the player name. Hosts
 (`ZNDSingle`/`ZNDServer`) hard-reject missing or incompatible versions with
 `ERR_CONN_VERSION`, so every peer must run a build with the same protocol
 version; bump `ProtoVer` on any incompatible wire change.

@@ -833,9 +833,8 @@ bool yw_netRecvUpdate(NC_STACK_ypaworld *yw, uamessage_update *msg, int owner)
         !yw->_vhclProtos[hostType].RoboProto)
         return false;
 
-    // Validate the complete record topology before removing the existing
-    // station. The same plan supplies distinct turret slots and exact missile
-    // parents; neither depends on a mutable list iterator or stale lastBct.
+    // The whole list is checked before the old station is removed. The plan also
+    // says which turret a record belongs to, and who has fired a missile.
     std::vector<World::NetRestore::Step> plan;
     if (!World::NetRestore::BuildPlan(msg->data, msg->num,
             yw->_vhclProtos[hostType].RoboProto->guns.size(), plan))

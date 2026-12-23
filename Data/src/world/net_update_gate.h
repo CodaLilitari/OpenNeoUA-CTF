@@ -1,23 +1,16 @@
-// REQUPDATE/UPDATE pacing between this process and one remote peer.
+// When to ask a player for an update of all his units, and when to answer.
 //
-// A peer that receives events it cannot apply (a message naming a unit it
-// does not know, or a unit it has not heard of for minutes) asks the sender
-// for its whole station tree with REQUPDATE. The answer is an UPDATE of up to
-// 49 176 bytes that replaces that tree, so while it is pending the sender's
-// incremental unit events are ignored.
+// Whoever gets a message about a unit he does not have asks its owner for
+// everything he has (REQUPDATE). The answer (UPDATE) is up to 49 176 bytes and
+// replaces all units of that player, so until it is there his messages about
+// single units are ignored. There is one gate for every other player.
 //
-// The legacy countdown for that hold was zeroed by the sender's next message,
-// so the hold never held and every missing-unit error could send another
-// REQUPDATE, and get another full UPDATE, at once. One gate per remote peer
-// now keeps the hold until the UPDATE arrives or PendingHoldMs passes, sends
-// that peer at most one REQUPDATE per RequestIntervalMs, and answers its
-// REQUPDATEs at most once per AnswerIntervalMs. The answer interval is shorter
-// than the request interval, so latency jitter never makes a responder refuse
-// a requester that keeps to its interval.
+// Answers may follow each other a little faster than questions, so a question
+// that was delayed on its way is not refused.
 //
-// Times are the caller's millisecond clock (the world timestamp); unsigned
-// differences keep the gate correct across a wrap, and a clock that restarts
-// below an old stamp reads as expired, never as a hold that does not end.
+// Times are milliseconds of the world's clock. The differences are unsigned: they
+// stay right when the clock wraps, and a clock that starts again counts as "long
+// ago", never as a pause without an end.
 #ifndef WORLD_NET_UPDATE_GATE_H_INCLUDED
 #define WORLD_NET_UPDATE_GATE_H_INCLUDED
 
@@ -25,7 +18,7 @@
 
 namespace World { namespace NetUpdate {
 
-constexpr std::uint32_t PendingHoldMs = 2000;     // legacy hold after a REQUPDATE
+constexpr std::uint32_t PendingHoldMs = 2000;     // how long a question waits for its answer
 constexpr std::uint32_t RequestIntervalMs = 5000; // between REQUPDATEs to one peer
 constexpr std::uint32_t AnswerIntervalMs = 4000;  // between UPDATEs to one peer
 
