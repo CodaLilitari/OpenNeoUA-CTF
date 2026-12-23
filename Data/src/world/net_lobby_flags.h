@@ -375,8 +375,7 @@ public:
         StartAttempts = 5,    // Start taken this often in a row, condition held, no launch: fail
     };
 
-    // botFaction: the -bot spec's owner, used when -net-faction is absent.
-    explicit Driver(const Options &options, int botFaction = 0)
+    explicit Driver(const Options &options)
         : o_(options)
     {
         if (!o_.Valid())
@@ -386,14 +385,12 @@ public:
                 error_ += (error_.empty() ? "" : "; ") + e;
             return;
         }
-        want_ = o_.faction ? o_.faction : botFaction;
-        explicit_ = o_.faction != 0;
+        want_ = o_.faction;
         step_ = Step::WaitMenu;
     }
 
     Step step() const { return step_; }
     const std::string &error() const { return error_; }
-    int wantedFaction() const { return want_; }
     const Press &queued() const { return press_; } // the press not taken yet (code 0: none)
 
     Action Next(const LobbyView &v)
@@ -747,13 +744,7 @@ private:
                 problem = name + " is taken by " + p.name;
             }
         if (!problem.empty())
-        {
-            if (explicit_)
-                return Fail("-net-faction: " + problem);
-            Enter(AfterFaction(), v);
-            return Note("the -bot faction is not available here (" + problem + "); keeping " +
-                        FactionList(v.selectedFaction));
-        }
+            return Fail("-net-faction: " + problem);
         if (!(v.enabledFactions & bit))
             return Elapsed(v) > WidgetTimeoutMs ? Fail("the " + name + " button stayed disabled") : Action();
         Action a = Do(ActionKind::PressCode, "choosing " + name);
@@ -773,7 +764,7 @@ private:
         }
         if (sent_)
             return Fail("READY did not take effect");
-        if (explicit_ && v.selectedFaction != (1u << want_))
+        if (want_ && v.selectedFaction != (1u << want_))
             return Fail(std::string("a later WELCOME moved this player from ") + FactionName(want_) +
                         " to " + FactionList(v.selectedFaction) + " before READY");
         if (!v.readyEnabled)
@@ -853,7 +844,6 @@ private:
     std::string error_;
     Press press_;
     int want_ = 0;
-    bool explicit_ = false;
     bool began_ = false;
     bool sent_ = false;
     bool holding_ = false;

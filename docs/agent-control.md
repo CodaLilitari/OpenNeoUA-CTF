@@ -109,7 +109,7 @@ log scraping:
 | `can_start`, `problem` | Host: the roster check allows a launch. `netProblem` (0 = none). |
 | `lobby` | Lobby rows in roster order: `slot`, `name`, `faction`, `ready`, `me`, `welcomed`, `conflict`. |
 | `seats` | Per owner of a loaded level: `owner`, `name`, `ready`, `destroyed` (destroy flags), `status`, `latency_ms`, `silent_ms` (game time since the owner's last message; -1 for the own seat and before the start). `status` is 0 until the level has loaded, 1 playing, 2 waiting (no message for more than 7 s; back to 1 five seconds after messages resume), 3 quit (explicit EXIT), 4 gone (the transport reported the player gone during the match without an EXIT before it, as after a drop). A dropped seat can show status 4 with `destroyed` still 0, so drop drills check `status`. |
-| `bots` | Bots run by this process (`-bot`): requested `faction`, `difficulty`, lifecycle `phase` (`lobby`, `joining`, `ready`, `in_game`, `leaving`, `gone`, `takeover`, `reclaiming`) and the `owner` played (0 before the start). |
+| `bots` | The [bot](bots-and-forks.md#bots) that this process is (`-bot`), if any: the `faction` it was started for, its `difficulty` (`easy`, `normal`, `hard`), `phase` (`joining`, `lobby`, `match`) and the `owner` played (0 before the start). |
 
 Factions are owner ids: 1 Resistance, 2 Sulgogars, 3 Mykonian, 4 Taerkasten,
 5 Black Sect, 6 Ghorkov. Callsigns are escaped to plain ASCII JSON.
@@ -119,16 +119,17 @@ they failed, the `error`.
 
 ## Unattended lobby flags
 
-Opt-in command-line flags, next to `-bot`, walk the multiplayer screens
-without clicks, so drills with three to six instances are scriptable. They
-work without the agent bridge; with it, `net.auto` reports their progress.
+Opt-in command-line flags walk the multiplayer screens without clicks, so
+drills with three to six instances are scriptable. They work without the agent
+bridge; with it, `net.auto` reports their progress. A `-bot` finds its own way
+through the lobby and takes none of them.
 
 | Flag | Effect |
 |---|---|
 | `-net-host <level>` | Choose Host, enter the callsign, pick the network level by id and open the lobby. |
 | `-net-join <address>` | Choose Join, enter the callsign and connect to the host name or IPv4 address (port 61234). Failed attempts are retried every 2 s for 120 s; an address that does not resolve or a version refusal stops at once. |
 | `-net-name <callsign>` | The callsign: no spaces, no `*`, at most 20 characters. It is entered in the name field like a typed one, and the game saves it to the profile's `callsign.def` like one; this engine never reads that file back, so it does not carry over to later runs. Without it the name field's prefill is used and checked the same way: `Unnamed` for every profile, so give each instance its own `-net-name`. |
-| `-net-faction <faction>` | Owner number 1-6 or `resistance`, `sulgogars`, `mykonian`, `taerkasten`, `black-sect`, `ghorkov`. A client chooses only after every other player's WELCOME arrived. With `-bot` and no `-net-faction`, the bot's faction is chosen when it is on the level and free; otherwise the lobby's choice stays. |
+| `-net-faction <faction>` | Owner number 1-6 or `resistance`, `sulgogars`, `mykonian`, `taerkasten`, `black-sect`, `ghorkov`. A client chooses only after every other player's WELCOME arrived. |
 | `-net-ready` | Client: tick Ready once the faction has settled and the Ready box is enabled. |
 | `-net-start-when <n>` | Host: press Start once at least n players are in the lobby, all of them ready, and the roster check has passed for 2 s. With n = 1 and nobody else in the lobby the host starts alone, without the "start alone?" confirmation a click opens. |
 
@@ -139,7 +140,7 @@ Resistance, Mykonian, Taerkasten and Ghorkov (a level with fewer stations than
 ```text
 bin/OpenNeoUA_Engine -net-host 100 -net-name HOST1 -net-faction resistance -net-start-when 3
 bin/OpenNeoUA_Engine -net-join 192.168.1.10 -net-name C1 -net-faction taerkasten -net-ready
-bin/OpenNeoUA_Engine -bot Ghorkov:Veteran -net-join 192.168.1.10 -net-name BOT1 -net-ready
+bin/OpenNeoUA_Engine -bot Ghorkov:hard -join 192.168.1.10
 ```
 
 The flags press only what a player could press at that moment (enabled

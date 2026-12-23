@@ -54,10 +54,12 @@ void NC_STACK_yparobo::AI_layer1(update_msg *arg)
     else if ( _primTtype != BACT_TGT_TYPE_UNIT )
         _target_vec = vec3d(0.0, 0.0, 0.0);
 
-    if ( UsesAIControl() )
-        AI_layer3(arg);
-    else
+    int v9 = getBACT_inputting();
+
+    if ( v9 )
         User_layer(arg);
+    else
+        AI_layer3(arg);
 }
 
 void NC_STACK_yparobo::AI_doMove(update_msg *arg)
@@ -457,13 +459,18 @@ int NC_STACK_yparobo::FindBestBldPowerStation()
     int power = 0;
     int i = 0;
 
+    // A skilled station that has none spends whatever it has.
+    const double budget = _roboSkilled && NeedsPower() ?
+        _roboBuildSpare + _roboVehicleSpare + _energy - _energy_max * 0.05 :
+        _roboBuildSpare + _energy - _energy_max * 0.2;
+
     for (const World::TBuildingProto &proto : _world->GetBuildProtos())
     {
         if ( proto.EnableMask & (1 << _owner) )
         {
             if ( proto.ModelID == 1 )
             {
-                if ( (_roboBuildSpare + _energy - _energy_max * 0.2) > proto.Energy )
+                if ( budget > proto.Energy )
                 {
                     int protoPow = proto.Power;
 
@@ -563,6 +570,13 @@ void NC_STACK_yparobo::buildPower(update_msg *arg)
                         if ( StartBuilding(bldid, pt) )
                         {
                             const World::TBuildingProto &proto = _world->GetBuildProtos().at(bldid);
+
+                            if ( _roboSkilled && NeedsPower() )
+                            {
+                                const int more = std::clamp(proto.Energy - _roboBuildSpare, 0, _roboVehicleSpare);
+                                _roboVehicleSpare -= more;
+                                _roboBuildSpare += more;
+                            }
 
                             if ( _roboBuildSpare >= proto.Energy )
                             {

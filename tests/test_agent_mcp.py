@@ -182,7 +182,7 @@ class AgentMCPTests(unittest.TestCase):
     def test_observe_passes_the_net_state_through(self):
         (self.directory / 'frame.ppm').write_bytes(b'P6\n1 1\n255\n\0\0\0')
         net = {'lobby_screen': 'map', 'role': 'host', 'level_id': 0, 'lobby': [], 'seats': [],
-               'bots': [{'faction': 6, 'difficulty': 'veteran', 'phase': 'lobby', 'owner': 0}]}
+               'bots': [{'faction': 6, 'difficulty': 'hard', 'phase': 'lobby', 'owner': 0}]}
         thread = self.peer(lambda r: self.response(int(r[2]), screenshot='frame.ppm', net=net))
         result = mcp.invoke(self.bridge, 'game_observe', {})
         thread.join()

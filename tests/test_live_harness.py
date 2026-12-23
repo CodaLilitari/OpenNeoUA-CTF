@@ -29,7 +29,7 @@ drive = load('drive')
 
 
 class EngineArguments(unittest.TestCase):
-    def test_host_client_and_bot_use_the_lobby_flags(self):
+    def test_host_and_client_use_the_lobby_flags_and_a_bot_its_own(self):
         host = drive.Spec('host', 'HOST1:resistance')
         self.assertEqual(host.engine_args(132, 3), ['-net-host', '132', '-net-name', 'HOST1',
                                                     '-net-start-when', '3', '-net-faction', '1'])
@@ -38,17 +38,15 @@ class EngineArguments(unittest.TestCase):
                                                       '-net-ready', '-net-faction', '5'])
         plain = drive.Spec('client', 'C2')
         self.assertEqual(plain.engine_args(132, 3), ['-net-join', '127.0.0.1', '-net-name', 'C2', '-net-ready'])
-        # The bot's -bot faction is also its lobby faction; the spec uses the
-        # names ParseBotSpec knows.
-        bot = drive.Spec('bot', 'BOT1:mykonier:Veteran')
-        self.assertEqual(bot.engine_args(132, 3), ['-bot', 'mykonian:veteran', '-net-join', '127.0.0.1',
-                                                   '-net-name', 'BOT1', '-net-ready'])
+        # The names of the factions are those that World::ReadBot knows.
+        bot = drive.Spec('bot', 'BOT1:mykonier:Hard')
+        self.assertEqual(bot.engine_args(132, 3), ['-bot', 'mykonian:hard', '-join', '127.0.0.1', '-name', 'BOT1'])
         self.assertEqual(drive.Spec('bot', 'BOT2:6').engine_args(1, 2)[:2], ['-bot', 'ghorkov:normal'])
 
     def test_bad_specs_are_refused_before_anything_starts(self):
         for role, text in (('host', 'BOT Ghorkov'), ('client', 'x' * 21), ('client', 'a*b'),
-                           ('client', 'C1:elves'), ('bot', 'BOT1'), ('bot', 'BOT1:ghorkov:hard'),
-                           ('client', 'C1:ghorkov:veteran'), ('host', '')):
+                           ('client', 'C1:elves'), ('bot', 'BOT1'), ('bot', 'BOT1:ghorkov:veteran'),
+                           ('bot', 'BOT.1:ghorkov'), ('client', 'C1:ghorkov:hard'), ('host', '')):
             with self.subTest(role=role, text=text), self.assertRaises(SystemExit):
                 drive.Spec(role, text)
         self.assertTrue(drive.CALLSIGN.fullmatch('x' * 20))
@@ -173,7 +171,7 @@ class Collector(unittest.TestCase):
     def test_net_summary_keeps_each_startbuild_and_each_dropped_message(self):
         # Per instance, in log order: every line net-summary.txt must keep.
         kept = {
-            'BOT1': ['netauto: joined 127.0.0.1 after 1 attempt(s)',
+            'BOT1': ['Bot: joins 127.0.0.1 as BOT1',
                      'netlog: Connected to 127.0.0.1 as BOT1',
                      'netlog: STARTBUILD sent: owner 4 proto 30 cell 24,8 (t=111901 ms)',
                      'netlog: STARTBUILD sent FAILED: owner 4 proto 27 cell 30,10 (t=213902 ms)'],
@@ -190,6 +188,7 @@ class Collector(unittest.TestCase):
                       'netlog:     truncated network message header: 3 byte(s) remain',
                       'netlog: Error: Message 1012 has strange size 2!'],
         }
+        logs = {'BOT1': 'Data/Env/BOT1', 'HOST1': 'Data/Env'}   # a bot has a folder of its own
         noise = ['netlog: ', '--- shadow vehicle 0 was NOT created',
                  'netlog: +++ D: Havent found vehicle 77 (12s)']
         with tempfile.TemporaryDirectory(prefix='live-collect-') as d:
@@ -198,15 +197,16 @@ class Collector(unittest.TestCase):
             lab.mkdir()
             runtimes = []
             for name, lines in kept.items():
-                env = root / f'rt-{name}' / 'Data/Env'
+                runtime = root / f'rt-{name}'
+                env = runtime / logs[name]
                 env.mkdir(parents=True)
                 (env / 'ypa_log.txt').write_text('\n'.join(noise + lines + noise) + '\n')
-                runtimes.append(str(env.parents[1]))
+                runtimes.append(str(runtime))
             result = subprocess.run(['bash', str(LIVE / 'collect_logs.sh'), str(lab), *runtimes],
                                     capture_output=True, text=True, timeout=60, check=True)
             out = Path(result.stdout.strip())
             summary = (out / 'net-summary.txt').read_text().splitlines()
-            expected = [f'{out}/rt-{name}/Env/ypa_log.txt:{line}'
+            expected = [f'{out}/rt-{name}/{logs[name][5:]}/ypa_log.txt:{line}'
                         for name, lines in kept.items() for line in lines]
             self.assertEqual(sorted(summary), sorted(expected))
 

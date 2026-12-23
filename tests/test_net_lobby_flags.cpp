@@ -81,7 +81,7 @@ static void TestValidation()
 
 static void TestParse()
 {
-    Options none = P({"-env", "x", "-bot", "Ghorkov:Veteran"});
+    Options none = P({"-env", "x", "-bot", "Ghorkov:hard"});
     Require(!none.any && none.errors.empty() && !none.Valid(), "no -net flag still enabled the automation");
 
     Options host = P({"-net-host", "200", "-net-name", "HOST1", "-net-faction", "resistance", "-net-start-when", "3"});
@@ -89,7 +89,7 @@ static void TestParse()
     Require(host.hostLevel == 200 && host.name == "HOST1" && host.faction == 1 && host.startWhen == 3,
             "host flags parsed wrongly");
 
-    Options client = P({"-bot", "Ghorkov:Veteran", "-net-join", "127.0.0.1", "-net-name", "BOT1", "-net-ready"});
+    Options client = P({"-net-join", "127.0.0.1", "-net-name", "C1", "-net-ready"});
     Require(client.Valid() && client.Join() && client.ready && client.joinAddress == "127.0.0.1" &&
             client.faction == 0, "valid client flags refused");
 
@@ -505,7 +505,7 @@ static void TestJoiningTogether()
     {
         // The wanted faction is held from the start: no click is needed, and
         // no other joining player sees this one on a faction it will leave.
-        Driver d(P({"-net-join", "127.0.0.1", "-net-name", "BOT1", "-net-ready"}), 4);
+        Driver d(P({"-net-join", "127.0.0.1", "-net-name", "C1", "-net-faction", "taerkasten", "-net-ready"}));
         Shell s;
         s.remote = {Remote("HOST1", 1, true)};
         s.v.welcomed = true;
@@ -514,21 +514,19 @@ static void TestJoiningTogether()
                 !Contains(s.Trace(), "code:" + std::to_string(FactionCode(4))), "the wanted faction was not held from the start: " +
                 s.Trace() + " / " + d.error());
     }
-    for (const bool chosen : {false, true})
     {
         // Another player that joined at the same moment holds it for three
         // seconds, until it takes its own.
-        Driver d(P(chosen ? std::vector<std::string>{"-net-join", "127.0.0.1", "-net-name", "C1", "-net-faction", "ghorkov", "-net-ready"}
-                          : std::vector<std::string>{"-net-join", "127.0.0.1", "-net-name", "C1", "-net-ready"}), chosen ? 0 : 6);
+        Driver d(P({"-net-join", "127.0.0.1", "-net-name", "C1", "-net-faction", "ghorkov", "-net-ready"}));
         Shell s;
         s.beginWith = false;
-        s.remote = {Remote("HOST1", 1, true), Remote("BOT2", 6, false)};
+        s.remote = {Remote("HOST1", 1, true), Remote("C2", 6, false)};
         s.v.welcomed = true;
         s.Run(d, 300, 50, [&] { return d.step() == Step::Faction; });
         s.Run(d, 60);
         Require(d.step() == Step::Faction && !s.v.readySent, "a faction held for a moment counted as taken: " + d.error());
         for (Player &p : s.v.players)
-            if (p.name == "BOT2")
+            if (p.name == "C2")
                 p.faction = 1u << 4;
         s.Run(d, 300, 50, [&] { return d.step() == Step::WaitStart; });
         Require(d.step() == Step::WaitStart && s.v.selectedFaction == (1u << 6) && s.v.readySent,
@@ -556,18 +554,6 @@ static void TestFactionProblems()
         s.v.welcomed = true;
         s.Run(d, 300);
         Require(d.step() == Step::Failed && Contains(d.error(), "taken by HOST1"), "taken faction accepted: " + d.error());
-    }
-    {
-        // The -bot faction is a preference: unavailable, the lobby's choice stays.
-        Driver d(P({"-net-join", "127.0.0.1", "-net-name", "BOT1", "-net-ready"}), 5);
-        Require(d.wantedFaction() == 5, "-bot faction not used as the default");
-        Shell s;
-        s.levelFactions = (1u << 1) | (1u << 6);
-        s.remote = {Remote("HOST1", 1, true)};
-        s.v.welcomed = true;
-        s.Run(d, 300, 50, [&] { return d.step() == Step::WaitStart; });
-        Require(d.step() == Step::WaitStart && s.v.selectedFaction == (1u << 6) && s.v.readySent,
-                "bot without its faction did not keep the lobby's choice: " + s.Trace() + " / " + d.error());
     }
     {
         // A later WELCOME clash moved the player before READY: fail, do not ready.

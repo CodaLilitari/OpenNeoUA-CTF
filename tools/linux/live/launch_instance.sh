@@ -8,7 +8,7 @@
 #                the INI files are written)
 #   LAB_DIR      absolute run directory OUTSIDE any git checkout (agent/, logs/, pids/)
 #   engine args  e.g. -net-host 132 -net-name HOST1 -net-start-when 2, or
-#                -bot Ghorkov:Veteran -net-join 127.0.0.1 -net-name BOT1 -net-ready
+#                -bot Ghorkov:hard -join 127.0.0.1
 # Run it inside the match's network namespace: nsenter -t NSPID -n bash launch_instance.sh ...
 # Env passthrough: OPENNEOUA_TRANSPORT=enet selects ENet (set it for EVERY peer or none).
 #                  A relaunch into a kept match (this instance's Xvfb still runs) without

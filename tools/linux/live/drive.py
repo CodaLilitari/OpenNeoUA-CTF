@@ -5,12 +5,13 @@ One command for a match, here host + client + -bot client on level 100 (four sta
 Resistance, Mykonian, Taerkasten, Ghorkov; level 132 has two, Resistance and Taerkasten):
 
     python3 -B tools/linux/live/drive.py match --retail RETAIL --binary BUILD/OpenNeoUA_Engine \\
-        --lab LAB --level 100 --host HOST1:resistance --client C1:taerkasten --bot BOT1:mykonian:veteran
+        --lab LAB --level 100 --host HOST1:resistance --client C1:taerkasten --bot Bot-Mykonian:mykonian:hard
 
 `match` assembles one runtime per instance (assemble_runtime.py, then real copies),
 creates a private network namespace (ns_holder.sh), starts one Xvfb and one engine
 per instance (launch_instance.sh) with the unattended lobby flags (-net-host,
--net-join, -net-name, -net-faction, -net-ready, -net-start-when), and polls every
+-net-join, -net-name, -net-faction, -net-ready, -net-start-when; a bot has its own:
+-bot, -join, -name), and polls every
 instance's agent `status` until all of them passed the start barrier, an instance
 reports a failed flag step, an engine exits, or --timeout runs out. Evidence is
 collected in LAB/collected-<stamp>/ (collect_logs.sh). Without --keep the
@@ -20,6 +21,9 @@ instance reached the game.
     drive.py status --lab LAB      # every instance's lobby/network state (JSON lines)
     drive.py stop --lab LAB        # stop engines, Xvfb, sampler and namespace
     drive.py selftest              # adapter plumbing against a fake engine (no game)
+
+Bots only sort out who plays which faction if they have the names they give themselves:
+Bot-Resistance, Bot-Ghorkov, Bot-Mykonian, Bot-Taerkasten, Bot-BlackSect, Bot-Sulgogars.
 
 LAB must be outside any Git checkout (the engine refuses agent directories inside
 one). Levels 200 and 201 are the generated six-start maps (tools/make_six_faction_map.py);
@@ -51,7 +55,7 @@ _spec.loader.exec_module(mcp)
 FACTIONS = {'resistance': 1, 'sulgogars': 2, 'sulgogar': 2, 'mykonian': 3, 'mykonier': 3,
             'taerkasten': 4, 'blacksect': 5, 'black': 5, 'ghorkov': 6}
 BOT_FACTION = {1: 'resistance', 2: 'sulgogars', 3: 'mykonian', 4: 'taerkasten', 5: 'blacksect', 6: 'ghorkov'}
-DIFFICULTIES = ('cadet', 'normal', 'veteran')
+DIFFICULTIES = ('easy', 'normal', 'hard')
 SIX_FACTION_SOURCES = {200: 'l100100.ldf', 201: 'l140140.ldf'}   # docs/six-faction-multiplayer.md
 CALLSIGN = re.compile(r'[!-)+-~]{1,20}')   # printable ASCII without space and '*', at most 20
 
@@ -96,10 +100,15 @@ class Inst:
         except OSError:
             return False
 
+    def log(self):
+        """The engine's log. A bot has a folder of its own for it."""
+        own = self.runtime / 'Data/Env' / self.name / 'ypa_log.txt'
+        return own if own.exists() else self.runtime / 'Data/Env/ypa_log.txt'
+
     def log_tail(self, lines=25):
         if not self.runtime:
             return ''
-        path = self.runtime / 'Data/Env/ypa_log.txt'
+        path = self.log()
         try:
             return '\n'.join(path.read_text(errors='replace').splitlines()[-lines:])
         except OSError:
@@ -154,7 +163,7 @@ class Inst:
             self.call('game_fork_discard', fork=fork)
 
     def netlog(self, pattern=None):
-        text = (self.runtime / 'Data/Env/ypa_log.txt').read_text(errors='replace') if self.runtime else ''
+        text = self.log().read_text(errors='replace') if self.runtime else ''
         return [l for l in text.splitlines() if not pattern or re.search(pattern, l)]
 
     # --- input ---------------------------------------------------------------------------
@@ -186,6 +195,8 @@ class Spec:
         if not CALLSIGN.fullmatch(self.name):
             raise SystemExit(f'callsign {self.name!r}: 1-20 printable characters, no spaces or "*"')
         if role == 'bot':
+            if not re.fullmatch(r'[A-Za-z0-9_-]+', self.name):   # it is the name of a folder too
+                raise SystemExit(f'--bot {text}: a bot is named with letters, digits, - and _ only')
             if len(parts) not in (2, 3):
                 raise SystemExit(f'--bot {text}: use NAME:FACTION[:DIFFICULTY]')
             self.faction = faction_owner(parts[1])
@@ -199,13 +210,13 @@ class Spec:
             self.difficulty = None
 
     def engine_args(self, level, players):
+        if self.role == 'bot':
+            return ['-bot', f'{BOT_FACTION[self.faction]}:{self.difficulty}', '-join', '127.0.0.1', '-name', self.name]
         if self.role == 'host':
             args = ['-net-host', str(level), '-net-name', self.name, '-net-start-when', str(players)]
         else:
             args = ['-net-join', '127.0.0.1', '-net-name', self.name, '-net-ready']
-        if self.role == 'bot':   # the -bot faction is also the lobby faction
-            args = ['-bot', f'{BOT_FACTION[self.faction]}:{self.difficulty}'] + args
-        elif self.faction:
+        if self.faction:
             args += ['-net-faction', str(self.faction)]
         return args
 

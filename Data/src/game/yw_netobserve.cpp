@@ -5,6 +5,7 @@
 #include "game/yw_bot.h"
 #include "game/yw_netauto.h"
 #include "platform/windp.h"
+#include "world/bot.h"
 #include "world/net_factions.h"
 
 namespace NetObserve {
@@ -21,35 +22,6 @@ const char *LobbyScreenName(int mode)
     case UserData::NETSCREEN_CHOOSE_MAP:     return "map";
     case UserData::NETSCREEN_INSESSION:      return "session";
     default:                                 return "unknown";
-    }
-}
-
-const char *PhaseName(World::NetBot::BotPhase phase)
-{
-    using World::NetBot::BotPhase;
-    switch (phase)
-    {
-    case BotPhase::Lobby:      return "lobby";
-    case BotPhase::Joining:    return "joining";
-    case BotPhase::Ready:      return "ready";
-    case BotPhase::InGame:     return "in_game";
-    case BotPhase::Leaving:    return "leaving";
-    case BotPhase::Gone:       return "gone";
-    case BotPhase::Takeover:   return "takeover";
-    case BotPhase::Reclaiming: return "reclaiming";
-    default:                   return "unknown";
-    }
-}
-
-const char *DifficultyName(World::NetBot::Difficulty difficulty)
-{
-    using World::NetBot::Difficulty;
-    switch (difficulty)
-    {
-    case Difficulty::Cadet:   return "cadet";
-    case Difficulty::Normal:  return "normal";
-    case Difficulty::Veteran: return "veteran";
-    default:                  return "unknown";
     }
 }
 
@@ -130,15 +102,13 @@ void Fill(NC_STACK_ypaworld *world, Agent::NetState &out)
         out.seats.push_back(seat);
     }
 
-    // One bot per process today (-bot); the list leaves room for a process
-    // that controls several owners.
-    if (BotRuntime::Enabled())
+    if (const World::TBot *self = Bot::Get())
     {
-        const World::NetBot::BotSpec spec = BotRuntime::Spec();
+        static const char *skills[World::TBot::SKILL_COUNT] = {"easy", "normal", "hard"};
         Agent::BotInfo bot;
-        bot.faction = spec.owner;
-        bot.difficulty = DifficultyName(spec.difficulty);
-        bot.phase = PhaseName(BotRuntime::Phase());
+        bot.faction = self->Owner;
+        bot.difficulty = skills[self->Skill];
+        bot.phase = Bot::StageName();
         bot.owner = world->_isNetGameStarted ? world->GetPlayerOwner() : 0;
         out.bots.push_back(bot);
     }

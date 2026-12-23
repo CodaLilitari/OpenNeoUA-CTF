@@ -1,232 +1,328 @@
-// Multiplayer bot runtime (see yw_bot.h and docs/bots-and-forks.md).
-#include "yw_bot.h"
+// Bots in the engine: see world/bot.h.
 
-#include <cstdio>
-#include <cstring>
-
-#include "game/yw.h"
-#include "game/yw_net.h"
-#include "game/yparobo.h"
-#include "game/yw_fork.h"
-#include "system/system.h"
+#include <algorithm>
+#include <SDL3/SDL.h>
+#include "common/includes.h"
+#include "common/env.h"
 #include "common/log.h"
+#include "common/utils.h"
+#include "game/yw.h"
+#include "game/yw_bot.h"
+#include "game/yparobo.h"
+#include "gui/button.h"
+#include "platform/windp.h"
+#include "system/sound.h"
+#include "system/system.h"
+#include "world/bot.h"
 
-namespace BotRuntime {
-namespace {
-
-World::NetBot::BotSpec g_spec;        // as requested on the command line
-World::NetBot::BotSpec g_active;      // bound to the seat of the current match
-bool g_matchBound = false;
-World::NetBot::BotLifecycle g_lifecycle;
-World::Fork::ForkRng g_rng(0xB07B07ull);
-std::int32_t g_lastThinkMs = -1;
-std::int32_t g_lastTauntMs = -1;
-std::uint64_t g_forkSeq = 1;
-bool g_captureFailing = false;   // the last think could not capture the world
-bool g_lookaheadFailing = false; // the last think's lookahead forks failed
-bool g_lookaheadCut = false;     // the last think's lookahead hit its work budget
-
-NC_STACK_yparobo *LocalRobo(NC_STACK_ypaworld *world)
+namespace
 {
-    if (!world || !world->_userRobo)
-        return nullptr;
-    return dynamic_cast<NC_STACK_yparobo *>(world->_userRobo);
+
+constexpr uint32_t BOT_JOIN_TIME = 5 * 60 * 1000;       // it gives up after that
+constexpr uint32_t BOT_CLICK_TIME = 1000;               // between two buttons
+constexpr int32_t BOT_LEAVE_TIME = 10 * 1024;           // it stays that long when all is over
+
+// A share says how much a Host Station cares about something: it acts again after
+// (100 - share) percent of game.timeline, which is ten minutes. FirstMove and FirstAttack
+// are the milliseconds before it goes for anybody, or for a Host Station.
+struct TBotSkill
+{
+    int Conquer;        // takes sectors
+    int Defend;         // hunts intruders
+    int Recon;
+    int HostStations;
+    int Power;
+    int Radar;
+    int Flak;
+    int Relocate;
+    int FirstMove;
+    int FirstAttack;
+    int OrderPause;     // how long a squad may stand around before it takes the next sector
+};
+
+const TBotSkill BotSkills[World::TBot::SKILL_COUNT] =
+{
+    {85, 82, 70, 60, 75, 20, 25, 40, 90000, 480000, 240000},
+    {95, 95, 88, 82, 92, 35, 55, 70, 20000, 150000,   5000},
+    {98, 98, 92, 88, 95, 40, 65, 80,  5000,  90000,   1500},
+};
+
+enum BOT_STAGE
+{
+    STAGE_START,
+    STAGE_JOINING,
+    STAGE_LOBBY,
+    STAGE_MATCH
+};
+
+World::TBot bot;
+BOT_STAGE stage = STAGE_START;
+bool watched = false;
+uint32_t nextClick = 0;
+int32_t leaveTime = 0;
+
+std::string BotFolder()
+{
+    return "env/" + bot.Name;
 }
 
-void ApplyWeights(NC_STACK_yparobo *robo, const World::NetBot::WishWeights &w)
+bool IsButtonEnabled(NC_STACK_button *screen, int widget)
 {
-    robo->setROBO_epConquer(w.conquer);
-    robo->setROBO_epDefense(w.defense);
-    robo->setROBO_epRadar(w.radar);
-    robo->setROBO_epPower(w.power);
-    robo->setROBO_epSafety(w.safety);
-    robo->setROBO_epReconnoitre(w.recon);
-    robo->setROBO_epRobo(w.roboAttack);
+    const int index = screen->GetIndexByID(widget);
+    return index >= 0 && !(screen->field_d8[index].flags & NC_STACK_button::FLAG_DISABLED);
 }
 
-void ResetMatch()
+bool IsAlive(const NC_STACK_ypabact *unit)
 {
-    g_matchBound = false;
-    g_active = World::NetBot::BotSpec();
-    g_lastThinkMs = -1;
-    g_lastTauntMs = -1;
-    g_captureFailing = false;
-    g_lookaheadFailing = false;
-    g_lookaheadCut = false;
-    // Every match starts from the lobby, thinking as the requested faction
-    // until the match seats the bot.
-    g_lifecycle.spec = g_spec;
-    g_lifecycle.ResetForNextMatch();
+    return unit->_status != BACT_STATUS_DEAD &&
+           !(unit->_status_flg & (BACT_STFLAG_DEATH1 | BACT_STFLAG_DEATH2 | BACT_STFLAG_CLEAN));
 }
 
-void SendChat(NC_STACK_ypaworld *world, const char *line)
+void Silence()
 {
-    if (!World::NetBot::ValidBotChatLine(line))
+    SFXEngine::SFXe.setMasterVolume(0);
+    SFXEngine::SFXe.SetMusicVolume(0);
+}
+
+// Gives the Host Station of this player to the station AI. It plays the enemies in the
+// campaign too, but not as well (yparobo_ai_skilled.cpp).
+void BeginMatch(NC_STACK_yparobo *station)
+{
+    const TBotSkill &ai = BotSkills[bot.Skill];
+
+    station->setBACT_inputting(false);
+    station->_roboState &= ~NC_STACK_yparobo::ROBOSTATE_PLAYERROBO;
+
+    station->setROBO_epConquer(ai.Conquer);
+    station->setROBO_epDefense(ai.Defend);
+    station->setROBO_epReconnoitre(ai.Recon);
+    station->setROBO_epRobo(ai.HostStations);
+    station->setROBO_epPower(ai.Power);
+    station->setROBO_epRadar(ai.Radar);
+    station->setROBO_epSafety(ai.Flak);
+    station->setROBO_epChangeplace(ai.Relocate);
+
+    station->setROBO_conDelay(ai.FirstMove);
+    station->setROBO_recDelay(ai.FirstMove);
+    station->setROBO_radDelay(ai.FirstMove);
+    station->setROBO_safDelay(ai.FirstMove);
+    station->setROBO_cplDelay(ai.FirstMove);
+    station->setROBO_robDelay(ai.FirstAttack);
+    station->setROBO_defDelay(0);
+    station->setROBO_powDelay(0);
+
+    station->_roboSkilled = true;
+    station->_roboOrderPause = ai.OrderPause;
+
+    // What a person has for building at the start. The AI has another purse for that.
+    station->_roboVehicleSpare = station->_roboEnergyLife;
+
+    ypa_log_out("Bot: plays owner %d, skill %d\n", station->_owner, bot.Skill);
+}
+
+void UpdateMatch(NC_STACK_ypaworld *world)
+{
+    NC_STACK_yparobo *station = dynamic_cast<NC_STACK_yparobo *>(world->_userRobo);
+    if ( !station )
         return;
-    uamessage_message msg;
-    NetMsgClear(msg);
-    msg.msgID = UAMSG_MESSAGE;
-    msg.owner = static_cast<std::uint8_t>(world->GetPlayerOwner());
-    std::strncpy(msg.message, line, sizeof(msg.message) - 1);
-    msg.message[sizeof(msg.message) - 1] = '\0';
-    world->NetBroadcastMessage(&msg, sizeof(msg), true);
+
+    if ( stage != STAGE_MATCH )
+    {
+        stage = STAGE_MATCH;
+        leaveTime = 0;
+        Silence();
+        BeginMatch(station);
+    }
+
+    // The window starts minimized. Nothing is drawn until somebody opens it to watch the bot.
+    // Not every system says that a window which was made minimized is hidden.
+    const System::WindowActivity activity = System::GetWindowActivity();
+    if ( activity != System::WindowActivity::Unfocused )
+        watched = activity == System::WindowActivity::Active;
+
+    world->setYW_dontRender(!watched);
+    if ( !watched )
+        world->_transientVPs.clear();                   // effects only end when they are drawn
+
+    bool enemies = false;
+    for (const NC_STACK_ypabact *unit : world->_unitsList)
+    {
+        if ( unit->_bact_type == BACT_TYPES_ROBO && unit->_owner != station->_owner && IsAlive(unit) )
+            enemies = true;
+    }
+
+    if ( IsAlive(station) && enemies && world->_netDriver->IsConnected() )
+    {
+        leaveTime = 0;
+    }
+    else if ( !leaveTime )
+    {
+        leaveTime = std::max(1, world->_timeStamp + BOT_LEAVE_TIME);
+        ypa_log_out("Bot: %s\n", !IsAlive(station) ? "lost its Host Station" :
+                                 enemies ? "lost the connection" : "is the last one");
+    }
+    else if ( world->_timeStamp > leaveTime && world->_levelInfo.State != TLevelInfo::STATE_ABORTED )
+    {
+        // As the exit menu does it.
+        world->_levelInfo.State = TLevelInfo::STATE_ABORTED;
+        world->NetSendExitMsg(1);
+    }
 }
 
-} // namespace
-
-bool InitFromCmdLine()
+// The menus. Returns false when there is nothing left to do here.
+bool UpdateMenu(NC_STACK_ypaworld *world)
 {
-    const int idx = System::FindCmdLineArg("-bot");
-    if (idx < 0)
+    UserData *shell = world->_GameShell;
+
+    if ( stage == STAGE_MATCH )
         return false;
-    std::vector<std::string> &cmdl = System::GetCmdLineArray();
-    const std::string text = idx + 1 < static_cast<int>(cmdl.size()) ? cmdl[idx + 1] : std::string();
-    g_spec = World::NetBot::ParseBotSpec(text);
-    if (!g_spec.valid)
+
+    if ( stage == STAGE_LOBBY )
     {
-        // Say why this process plays as a normal player instead of a bot.
-        const char *format = "bot: ignoring -bot \"%s\": expected Faction:Difficulty such as Ghorkov:Veteran "
-                             "(Resistance, Ghorkov, Mykonian, Taerkasten, BlackSect, Sulgogars or an owner id; "
-                             "Cadet, Normal, Veteran or 0-2); this process plays as a normal player\n";
-        ypa_log_out(format, text.c_str());
-        std::fprintf(stderr, format, text.c_str());
+        if ( shell->EnvMode == ENVMODE_NETPLAY && world->_netDriver->IsConnected() )
+            return true;
+
+        ypa_log_out("Bot: the lobby is closed\n");
         return false;
     }
-    g_lifecycle.spec = g_spec;
-    g_lifecycle.phase = World::NetBot::BotPhase::Lobby;
+
+    // Nobody is there to read why joining failed.
+    if ( shell->_menuMsgBox && shell->_menuMsgBox->IsEnabled() )
+        shell->_menuMsgBox->SetEnable(false);
+
+    if ( SDL_GetTicks() > BOT_JOIN_TIME )
+    {
+        ypa_log_out("Bot: could not join %s\n", bot.Address.c_str());
+        return false;
+    }
+
+    if ( shell->EnvMode == ENVMODE_TITLE )
+        shell->GameShellUiOpenNetwork();
+    else if ( shell->EnvMode == ENVMODE_NETPLAY && shell->netSelMode == UserData::NETSCREEN_INSESSION )
+        stage = STAGE_LOBBY;
+
     return true;
 }
 
-bool Enabled() { return g_spec.valid; }
-World::NetBot::BotSpec Spec() { return g_spec; }
-World::NetBot::BotPhase Phase() { return g_lifecycle.phase; }
-
-void Tick(NC_STACK_ypaworld *world)
-{
-    if (!Enabled() || !world)
-        return;
-    if (!world->_isNetGame || !world->_isNetGameStarted)
-    {
-        // Out of the match. A requested leave completes here: the level end
-        // ran yw_netcleanup, which closed this process's transport. The next
-        // match may seat this bot elsewhere and starts from the lobby.
-        if (g_lifecycle.phase == World::NetBot::BotPhase::Leaving && g_lifecycle.OnDestroyed())
-            log_netlog("bot: left the match\n");
-        if (g_matchBound || g_lifecycle.phase != World::NetBot::BotPhase::Lobby)
-            ResetMatch();
-        return;
-    }
-    if (g_lifecycle.phase == World::NetBot::BotPhase::Lobby)
-        g_lifecycle.phase = World::NetBot::BotPhase::InGame;
-    if (g_lifecycle.phase != World::NetBot::BotPhase::InGame)
-        return; // leaving: the level is ending, so stop steering the station
-    NC_STACK_yparobo *robo = LocalRobo(world);
-    if (!robo)
-        return;
-    // No human drives this station: route it to the native station AI
-    // (AI_checkWorld/AI_doWish) instead of the player path.
-    robo->SetBotControlled(true);
-    if (!g_matchBound)
-    {
-        bool mismatch = false;
-        g_active = World::NetBot::BindSpecToOwner(
-            g_spec, static_cast<std::uint8_t>(robo->_owner), mismatch);
-        if (mismatch)
-            log_netlog("bot: requested %s, seated as owner %d; playing the seated faction\n",
-                       World::NetBot::ProfileForOwner(g_spec.owner).factionName,
-                       static_cast<int>(robo->_owner));
-        g_lifecycle.spec = g_active;
-        ApplyWeights(robo, World::NetBot::BaseWeights(
-            World::NetBot::ProfileForOwner(g_active.owner)));
-        g_matchBound = true;
-    }
-
-    const World::NetBot::DifficultyParams dp = World::NetBot::ParamsFor(g_active.difficulty);
-    if (g_lastThinkMs >= 0 && world->_timeStamp - g_lastThinkMs < dp.reactionMs)
-        return;
-    g_lastThinkMs = world->_timeStamp;
-
-    World::Fork::WorldState state;
-    if (!ForkBridge::CaptureWorldState(world, state))
-    {
-        // More units than World::Fork::MaxWorldUnits: no order this think.
-        // Play the plain profile rather than keep the last order's lift for
-        // the rest of the match, and say so once.
-        if (!g_captureFailing)
-            log_netlog("bot: cannot capture the world (more than %u units?); playing the faction profile\n",
-                       World::Fork::MaxWorldUnits);
-        g_captureFailing = true;
-        ApplyWeights(robo, World::NetBot::BaseWeights(World::NetBot::ProfileForOwner(g_active.owner)));
-        return;
-    }
-    if (g_captureFailing)
-        log_netlog("bot: world capture works again (%zu units)\n", state.units.size());
-    g_captureFailing = false;
-
-    World::NetBot::DecideReport report;
-    const World::NetBot::BotOrder order =
-        World::NetBot::Decide(state, g_active, g_rng, World::Fork::ForkId{g_forkSeq++}, &report);
-    const bool lookaheadFailing = report.forkFailures > 0;
-    if (lookaheadFailing != g_lookaheadFailing)
-    {
-        if (lookaheadFailing)
-            log_netlog("bot: %u lookahead forks failed with %zu units in the world%s\n",
-                       report.forkFailures, state.units.size(),
-                       report.greedyFallback ? "; playing the greedy choice" : "");
-        else
-            log_netlog("bot: lookahead forks work again\n");
-        g_lookaheadFailing = lookaheadFailing;
-    }
-    if (report.lookaheadCut != g_lookaheadCut)
-    {
-        // The budget counts only the work in the bot's picture; making the
-        // picture, which it does not count, is logged on its own.
-        if (report.lookaheadCut)
-            log_netlog("bot: lookahead cut after %llu fog range tests in the bot's picture (budget %llu; "
-                       "making the picture took %llu more) with %zu units in the world; "
-                       "playing the best order scored before the cut\n",
-                       static_cast<unsigned long long>(report.rangeTests - report.pictureRangeTests),
-                       static_cast<unsigned long long>(World::NetBot::MaxLookaheadRangeTests),
-                       static_cast<unsigned long long>(report.pictureRangeTests),
-                       state.units.size());
-        else
-            log_netlog("bot: lookahead runs in full again\n");
-        g_lookaheadCut = report.lookaheadCut;
-    }
-    // Steer the native station AI (AI_layer3 wishes) toward the fork-chosen
-    // order. Direct state writes are never used; the robo setters are the
-    // same wish interface the shell uses for a human station. Weights are
-    // recomputed from the faction profile every think, so they never ratchet.
-    ApplyWeights(robo, World::NetBot::WeightsForOrder(
-        World::NetBot::ProfileForOwner(g_active.owner), order.kind));
-
-    if (World::NetBot::TauntDue(g_lastTauntMs, world->_timeStamp))
-    {
-        g_lastTauntMs = world->_timeStamp;
-        SendChat(world, World::NetBot::TauntFor(g_active.owner,
-                                                static_cast<std::uint32_t>(g_forkSeq)));
-    }
 }
 
-bool RequestLeave(NC_STACK_ypaworld *world)
+namespace Bot
 {
-    if (!Enabled() || !world)
+
+bool Init()
+{
+    const std::string problem = World::ReadBot(System::GetCmdLineArray(), &bot);
+    if ( !problem.empty() )
+    {
+        SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "OpenNeoUA", problem.c_str(), nullptr);
         return false;
-    if (!g_lifecycle.OnLeaveRequested())
-        return false;
-    // Quit the way a human does from the exit menu (yw_game_ui.cpp): abort
-    // the level and announce the quit with EXIT norm=1. The level end then
-    // runs yw_netcleanup, which closes this process's transport, and Tick
-    // moves the lifecycle from Leaving to Gone.
-    world->_levelInfo.State = TLevelInfo::STATE_ABORTED;
-    world->NetSendExitMsg(1);
+    }
+
+    if ( bot.Owner )
+    {
+        uaCreateDir(BotFolder());
+        yw_SetLogFolder(BotFolder());
+    }
     return true;
 }
 
-void Shutdown()
+bool Update(NC_STACK_ypaworld *world)
 {
-    g_spec = World::NetBot::BotSpec();
-    ResetMatch();
+    if ( !bot.Owner )
+        return true;
+
+    if ( stage == STAGE_START )
+    {
+        stage = STAGE_JOINING;
+
+        // The profile has been read, and it belongs to the player. From now on the bot
+        // writes into a folder of its own.
+        Common::Env.SetPrefix("env", BotFolder());
+        Common::Env.SetPrefix("save", BotFolder());
+
+        SDL_SetWindowTitle(System::GetWindow(), (bot.Name + " - OpenNeoUA").c_str());
+        Silence();
+        ypa_log_out("Bot: joins %s as %s\n", bot.Address.c_str(), bot.Name.c_str());
+    }
+
+    if ( world->_GameShell->HasInited )
+        return UpdateMenu(world);
+
+    if ( !world->_isNetGame )
+        return true;
+    if ( world->_isNetGameStarted )
+        UpdateMatch(world);
+    else if ( !world->_netDriver->IsConnected() )   // while it waits for the others to load
+        return false;
+    return true;
 }
 
-} // namespace BotRuntime
+uint16_t NetworkButton(UserData *shell)
+{
+    const uint32_t now = SDL_GetTicks();
+    if ( !bot.Owner || now < nextClick || shell->EnvMode != ENVMODE_NETPLAY )
+        return 0;
+
+    NC_STACK_windp *driver = shell->p_YW->_netDriver;
+
+    // Two bots never press at the same time, or they could both take the same faction again
+    // and again.
+    nextClick = now + BOT_CLICK_TIME + 150 * std::max(0, (int)driver->GetMyIndex());
+
+    switch ( shell->netSelMode )
+    {
+    case UserData::NETSCREEN_MODE_SELECT:
+        shell->netSel = 1;                              // join
+        return World::BOT_CODE_OK;
+
+    case UserData::NETSCREEN_ENTER_NAME:
+        shell->netName = bot.Name;
+        return World::BOT_CODE_OK;
+
+    case UserData::NETSCREEN_ENTER_IP:                  // and again, until somebody is there
+        shell->netName = bot.Address;
+        return World::BOT_CODE_OK;
+
+    case UserData::NETSCREEN_INSESSION:
+    {
+        World::TBotLobby lobby;
+        lobby.Own = shell->SelectedFraction;
+        lobby.Ready = shell->rdyStart;
+        lobby.MayBeReady = shell->isWelcmd;
+
+        for (const World::TBotFaction &faction : World::BotFactions)
+        {
+            if ( IsButtonEnabled(shell->network_button, faction.Widget) )
+                lobby.Offered |= 1u << faction.Owner;
+        }
+        for (const TDPPlayerData &player : driver->GetPlayersData())
+        {
+            if ( player.IsItMe() )
+                continue;
+
+            const uint32_t faction = shell->lobbyPlayers[player.Index].NetFraction;
+            const int wish = World::BotWish(player.name);
+            if ( wish && faction != 1u << wish )
+                lobby.Spare |= faction;
+            else
+                lobby.Taken |= faction;
+        }
+        return World::BotLobbyButton(bot, lobby);
+    }
+
+    default:
+        return 0;
+    }
+}
+
+const World::TBot *Get()
+{
+    return bot.Owner ? &bot : nullptr;
+}
+
+const char *StageName()
+{
+    return stage == STAGE_MATCH ? "match" : stage == STAGE_LOBBY ? "lobby" : "joining";
+}
+
+}

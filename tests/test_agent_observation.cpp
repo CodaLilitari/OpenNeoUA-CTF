@@ -41,7 +41,7 @@ int main() {
     Agent::Seat seat; seat.owner = 6; seat.name = "C1"; seat.ready = true; seat.destroyFlags = 3; seat.status = 3;
     seat.latencyMs = 40; seat.silentMs = 1500;
     s.seats.push_back(seat);
-    Agent::BotInfo bot; bot.faction = 6; bot.difficulty = "veteran"; bot.phase = "in_game"; bot.owner = 6;
+    Agent::BotInfo bot; bot.faction = 6; bot.difficulty = "hard"; bot.phase = "match"; bot.owner = 6;
     s.bots.push_back(bot);
     const std::string json = Agent::NetStateJson(s);
     Require(json ==
@@ -51,7 +51,7 @@ int main() {
         "\"lobby\":[{\"slot\":0,\"name\":\"HOST1\",\"faction\":1,\"ready\":true,\"me\":false,\"welcomed\":true,\"conflict\":false},"
         "{\"slot\":1,\"name\":\"C\\\"1\",\"faction\":6,\"ready\":false,\"me\":true,\"welcomed\":false,\"conflict\":true}],"
         "\"seats\":[{\"owner\":6,\"name\":\"C1\",\"ready\":true,\"destroyed\":3,\"status\":3,\"latency_ms\":40,\"silent_ms\":1500}],"
-        "\"bots\":[{\"faction\":6,\"difficulty\":\"veteran\",\"phase\":\"in_game\",\"owner\":6}]}",
+        "\"bots\":[{\"faction\":6,\"difficulty\":\"hard\",\"phase\":\"match\",\"owner\":6}]}",
         "populated state layout changed");
     for (const char c : json)
         Require(c >= 0x20 && c <= 0x7e, "observation JSON is not printable ASCII");

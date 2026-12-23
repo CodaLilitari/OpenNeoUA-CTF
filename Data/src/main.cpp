@@ -41,6 +41,7 @@
 #include "game/yparobo.h"
 #include "game/ypaufo.h"
 #include "game/yw.h"
+#include "game/yw_bot.h"
 #include "gui/font.h"
 #include "gui/button.h"
 #include "gui/widget.h"
@@ -60,7 +61,6 @@
 #include "common/crashdiag.h"
 #include "system/gpu.h"
 #include "agent/bridge.h"
-#include "game/yw_bot.h"
 #include "game/yw_fork.h"
 #include "game/yw_netauto.h"
 #include "game/yw_netobserve.h"
@@ -813,7 +813,8 @@ bool LoadDefaultUserSettings()
         element++;
     }
 
-    return ypaworld->LoadSettings(settingsFileName, userdata.UserName, World::SDF_ALL, true, true) != 0;
+    const bool playIntro = System::FindCmdLineArg("-bot") < 0;
+    return ypaworld->LoadSettings(settingsFileName, userdata.UserName, World::SDF_ALL, true, playIntro) != 0;
 }
 
 void ReadSnapsDir()
@@ -976,8 +977,7 @@ static void ResolveStartupWorkingDir(int argc, char *argv[])
         SetWorkingDir("..");
 }
 
-// The fork's per-frame work: the state for the agent interface, the bot of this
-// process and the scripted lobby.
+// The fork's per-frame work: the state for the agent interface and the scripted lobby.
 static void AfterGameFrame()
 {
     Agent::Snapshot snapshot;
@@ -1010,7 +1010,6 @@ static void AfterGameFrame()
     if ( Agent::Enabled() )
         NetObserve::Fill(ypaworld, snapshot.net);
     Agent::AfterFrame(snapshot);
-    BotRuntime::Tick(ypaworld);
     NetAuto::Tick(ypaworld);
     Agent::BeforeEvents();
 }
@@ -1048,6 +1047,8 @@ int main(int argc, char *argv[])
     const int32_t envArgument = System::FindCmdLineArg("-env");
     if (envArgument >= 0 && envArgument + 1 < static_cast<int32_t>(cmdl.size()))
         Common::Env.SetPrefix("env", cmdl[envArgument + 1]);
+    if ( !Bot::Init() )
+        return 1;
     CrashDiag::Init(System::IniConf::GameCrashDiagnostics.Get<bool>(),
                     std::string("OpenNeoUA ") + __DATE__ + " " + __TIME__);
     CrashDiag::SetPhase("SystemInit");
@@ -1093,10 +1094,9 @@ int main(int argc, char *argv[])
 
     ForkBridge::RegisterAgentHandler(ypaworld);
     Agent::Init(System::GetWindow(), GPU::ReadLastFrameRGB);
-    BotRuntime::InitFromCmdLine();
-    NetAuto::InitFromCmdLine(); // -net-* lobby flags; after -bot, whose faction is their default
+    NetAuto::InitFromCmdLine(); // -net-* lobby flags
     System::EventsAddHandler(Agent::EventFilter, true);
-    while ( ProcessNextFrame() )
+    while ( ProcessNextFrame() && Bot::Update(ypaworld) )
     {
         AfterGameFrame();
         if ( System::ProcessEvents() )
@@ -1105,7 +1105,6 @@ int main(int argc, char *argv[])
         System::Frames.EndFrame();
     }
     NetAuto::Shutdown();
-    BotRuntime::Shutdown();
     Agent::Shutdown();
     System::ProcessEvents(); // Dispatch automatic releases before input is destroyed.
     System::EventsDeleteHandler(Agent::EventFilter);

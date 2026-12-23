@@ -73,7 +73,7 @@ python3 -B tools/linux/live/drive.py match \
     --retail "/path/to/OpenUA Standalone Package" \
     --binary /var/tmp/openneoua-build-lab/engine/OpenNeoUA_Engine \
     --lab /var/tmp/openneoua-live --level 100 \
-    --host HOST1:taerkasten --client C1:mykonian --bot BOT1:ghorkov:veteran
+    --host HOST1:taerkasten --client C1:mykonian --bot Bot-Ghorkov:ghorkov:hard
 ```
 
 The exit code is 0 only when every instance reached the game. The run
@@ -112,8 +112,8 @@ What these tools do, and what any other multi-instance setup must do too:
   program on the box would collide, and the namespace keeps `iptables`
   partition drills off the host network.
 * **Unique callsigns** without spaces, at most 20 characters.
-* **Logs**: the engine truncates `Data/Env/ypa_log.txt` (log and netlog) at
-  every start; `launch_instance.sh` archives the previous one in `logs/`
+* **Logs**: the engine truncates `Data/Env/ypa_log.txt` (log and netlog; a bot's is in
+  `Data/Env/<name>`) at every start; `launch_instance.sh` archives the previous one in `logs/`
   before it starts an instance again.
 
 Drills on a match started with `--keep` (`LAB` is the run directory):

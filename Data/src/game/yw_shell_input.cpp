@@ -11,6 +11,7 @@
 #include "common/includes.h"
 #include "game/yw.h"
 #include "game/yw_internal.h"
+#include "game/yw_bot.h"
 #include "system/framepacer.h"
 #include "gui/font.h"
 #include "gui/button.h"
@@ -1777,6 +1778,8 @@ void UserData::GameShellUiHandleInput()
     // Unattended lobby flags (-net-*, yw_netauto.h) press the same widgets.
     if ( !r && EnvMode == ENVMODE_NETPLAY )
         r = NC_STACK_button::ResCode( NetAuto::TakeNetworkCode(network_button, netSelMode) );
+    if ( const uint16_t code = Bot::NetworkButton(this) )
+        r = NC_STACK_button::ResCode(code);
 
     if ( r )
     {

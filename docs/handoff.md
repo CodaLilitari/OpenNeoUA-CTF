@@ -1,6 +1,6 @@
 # Where the work stands
 
-Written on 22 December 2026 by Red (Claude) for whoever continues. What the fork can do is
+Written on 22 and 23 December 2026 by Red (Claude) for whoever continues. What the fork can do is
 in the [README](../README.md), what was tested in [Tests](validation-status.md).
 
 ## Done
@@ -12,6 +12,10 @@ in the [README](../README.md), what was tested in [Tests](validation-status.md).
   histories are merged, so nothing is lost. The Skynet mod is not part of this.
 - **The new voices have a switch**: *Faction Voices* in the Options, `game.faction_voices` in
   `Data/OpenNeoUA.ini`. They are on by default.
+- **New bots.** `-bot Ghorkov:hard -join ADDRESS` is all it takes: a bot finds its way through
+  the lobby itself, plays in a small minimized window, and leaves when the match is over. Its
+  Host Station plays three times as well as before ([how, and the numbers](bots-and-forks.md)).
+  The earlier bot, which planned with the what-if model, is gone.
 - **Building and packaging** follow the new layout, on Linux ([how](linux-build.md)) and on
   Windows ([how](windows-build.md)).
 
@@ -30,33 +34,42 @@ from TeuZzZ's `main`. Keep the branches until their pull requests are merged or 
 | `arena` | The multiplayer maps against the AI, Deathmatch ([7](https://github.com/TeuZzZ-17/OpenNeoUA/pull/7)) |
 | `capture-the-flag` | Capture the Flag. Contains `arena` ([8](https://github.com/TeuZzZ-17/OpenNeoUA/pull/8)) |
 | `squad-escape` | Squads that have fled stay away until they have half of their energy ([6](https://github.com/TeuZzZ-17/OpenNeoUA/pull/6)) |
+| `faction-voices` | Voices for four factions in network games ([9](https://github.com/TeuZzZ-17/OpenNeoUA/pull/9)) |
+| `bots` | Bots for network games ([10](https://github.com/TeuZzZ-17/OpenNeoUA/pull/10)) |
 
 *Allow edits by maintainers* is off in all of them. This repository has workflows now, and
 with them GitHub would give away access to its secrets together with the branch.
 
-Not offered: the bots, the interface for AI agents, ENet as a second transport, the voices,
-the map tool, the scripts for packages and live tests. They depend on more of this fork, or
-are a matter of taste. TeuZzZ can of course have any of them.
+They can be merged in any order. Those that contain another one say so in their text.
+
+Not offered: the interface for AI agents, ENet as a second transport, the map tool, the
+scripts for packages and live tests. They depend on more of this fork, or are a matter of
+taste. TeuZzZ can of course have any of them.
 
 ### When one of them is merged
 
 Merge his `main` into ours. The branches are already part of our history, so what he takes
-unchanged does not conflict. Two things need a look:
+unchanged does not conflict. If he squashes one while merging, git does not know that it is
+part of ours; then keep our side of the files where only that branch is new. Two things need
+a look:
 
-- **The numbers of the texts.** They come from the order in `Data/src/locale/strid.h`. Keep
-  both sides there, then run `python3 tools/string_numbers.py`.
+- **The numbers of the texts.** They come from the order in `Data/src/locale/strid.h`. Every
+  branch has its texts at a place of its own there. After a merge run
+  `python3 tools/check_texts.py`; it says which numbers do not fit any more.
 - **`ProtoVer` in `Data/src/world/net_protocol.h`.** His number and ours count separately,
   because our handshake also has another name (`ServiceId`). Raise ours with every change of
   a message.
 
 A branch that is still open and conflicts after such a merge is rebased onto his new `main`.
-Among themselves the branches only conflict in those text numbers.
+Among themselves the branches do not conflict.
 
 ## Next, roughly in order
 
 1. **Play it.** Everything so far is the AI against itself and test matches on one computer.
    The strengths of the opponents are the table `ArenaSkills` in
-   `Data/src/game/yw_arena.cpp`. Two rules of the prototype may turn out to be no fun and are
+   `Data/src/game/yw_arena.cpp`, those of the bots `BotSkills` in `Data/src/game/yw_bot.cpp`.
+   The arenas still have the AI of the campaign; `_roboSkilled` gives their stations what the
+   bots know, but then they need less energy at the start than now. Two rules of the prototype may turn out to be no fun and are
    easy to change: a flag that can be shot at from inside one's own Host Station's sector,
    and the easy flag of a faction that is out ([both](psx-ctf.md#what-is-different-here)).
 2. **A real Windows PC**, and a network game between two houses.
@@ -79,8 +92,9 @@ Among themselves the branches only conflict in those text numbers.
   `xvfb-run -a` in front of `ctest` because of one hidden window. Each `tests/test_*.py` runs
   on its own with `python3`.
 - `Data/src/world/tests`: TeuZzZ's own tests, which link the whole engine and want a game
-  folder. `run_native_probe.py` runs them on Windows. Three of them came with our branches:
-  `network_rules_test`, `network_session_test` and `flag_match_test`.
+  folder. `run_native_probe.py` runs them on Windows. Five of them came with our branches:
+  `network_rules_test`, `network_session_test`, `flag_match_test`, `faction_voices_test` and
+  `bot_test`.
 - `tools/linux/live`: several copies of the game on one Linux computer without a graphics
   card, each on a screen of its own, joined into one match, with bots
   ([how](agent-control.md)).

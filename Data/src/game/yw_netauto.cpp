@@ -12,7 +12,6 @@
 
 #include "common/log.h"
 #include "game/yw.h"
-#include "game/yw_bot.h"
 #include "gui/button.h"
 #include "platform/windp.h"
 #include "system/system.h"
@@ -172,13 +171,11 @@ void Execute(NC_STACK_ypaworld *world, const Flags::Action &a)
     }
 }
 
-std::string Plan(const Flags::Options &o, int faction)
+std::string Plan(const Flags::Options &o)
 {
     std::string plan = o.Host() ? "host level " + std::to_string(o.hostLevel) : "join " + o.joinAddress;
     plan += " as " + (o.name.empty() ? std::string("the name field's prefilled callsign") : o.name);
-    plan += ", faction " + (faction ? std::string(Flags::FactionName(faction)) : std::string("as the lobby assigns"));
-    if (faction && !o.faction)
-        plan += " (from -bot)";
+    plan += ", faction " + (o.faction ? std::string(Flags::FactionName(o.faction)) : std::string("as the lobby assigns"));
     if (o.Join())
         plan += o.ready ? ", send READY" : ", no READY";
     if (o.Host())
@@ -196,8 +193,12 @@ bool InitFromCmdLine()
     const Flags::Options options = Flags::Parse(System::GetCmdLineArray());
     if (!options.any)
         return false;
-    const int botFaction = BotRuntime::Enabled() ? BotRuntime::Spec().owner : 0;
-    g_driver.reset(new Flags::Driver(options, botFaction));
+    if (System::FindCmdLineArg("-bot") >= 0)
+    {
+        LogError("a bot needs no -net-* flags, only -join and -name");
+        return false;
+    }
+    g_driver.reset(new Flags::Driver(options));
     if (g_driver->step() == Flags::Step::Failed)
     {
         for (const std::string &error : options.errors)
@@ -205,7 +206,7 @@ bool InitFromCmdLine()
         LogError("the -net-* flags are not used; the game stays interactive");
         return false;
     }
-    Log(Plan(options, g_driver->wantedFaction()));
+    Log(Plan(options));
     return true;
 }
 

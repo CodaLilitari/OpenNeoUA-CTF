@@ -36,11 +36,11 @@ struct Seat {
     int silentMs = -1;       // game ms since the owner's last message; -1 before the
                              // start and for the own seat
 };
-// One bot controller run by this process.
+// The bot that this process is.
 struct BotInfo {
     int faction = 0;         // owner id requested with -bot
-    std::string difficulty;  // cadet, normal, veteran
-    std::string phase;       // BotLifecycle phase, snake_case
+    std::string difficulty;  // easy, normal, hard
+    std::string phase;       // joining, lobby, match
     int owner = 0;           // owner played in the running match; 0 before start
 };
 struct NetState {

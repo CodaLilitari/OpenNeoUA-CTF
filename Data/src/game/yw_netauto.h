@@ -1,4 +1,5 @@
-// Unattended lobby flags, engine side. Opt-in, next to -bot:
+// Unattended lobby flags, engine side. Opt-in, for a copy of the game that no bot plays
+// (a bot finds its own way through the lobby, see world/bot.h):
 //   -net-name <callsign>   no spaces, at most 20 characters
 //   -net-host <levelId>    host this network level
 //   -net-join <address>    join a host (port 61234)
@@ -23,7 +24,7 @@ class NC_STACK_button;
 
 namespace NetAuto {
 
-bool InitFromCmdLine();            // after BotRuntime::InitFromCmdLine (uses the -bot faction)
+bool InitFromCmdLine();
 void Tick(NC_STACK_ypaworld *world); // once per main-loop frame
 void Shutdown();
 

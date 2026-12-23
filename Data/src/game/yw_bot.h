@@ -1,24 +1,31 @@
-// Multiplayer bot runtime: one bot = this engine process playing one faction
-// through the normal netcode (same ServiceId/UAMSG lifecycle as a human).
-// Enabled with:  OpenNeoUA -bot Ghorkov:Veteran   (see docs/bots-and-forks.md)
-// The brain (src/world/net_bot.h) only consumes fog-filtered fork state and
-// steers the station through the same robo wish setters a player uses.
-#ifndef YW_BOT_H_INCLUDED
-#define YW_BOT_H_INCLUDED
+#ifndef OPENNEOUA_GAME_YW_BOT_H
+#define OPENNEOUA_GAME_YW_BOT_H
 
-#include "world/net_bot.h"
+// Bots in the engine: see world/bot.h.
+
+#include <cstdint>
 
 class NC_STACK_ypaworld;
+class UserData;
+namespace World { struct TBot; }
 
-namespace BotRuntime {
+namespace Bot
+{
 
-bool InitFromCmdLine();          // parses -bot <Faction:Difficulty>
-bool Enabled();
-World::NetBot::BotSpec Spec();
-World::NetBot::BotPhase Phase();
-void Tick(NC_STACK_ypaworld *world); // call once per gameplay frame
-bool RequestLeave(NC_STACK_ypaworld *world); // quit like a human: abort + UAMSG_EXIT
-void Shutdown();
+// Reads the command line. Returns false if it asks for a bot that cannot be. Has to run
+// before the window and the log are made, because a bot has its own.
+bool Init();
 
-} // namespace BotRuntime
+// Once per frame. Returns false when a bot has finished and the program can end.
+bool Update(NC_STACK_ypaworld *world);
+
+// The code of the button a bot presses on the network screens in this frame, or 0.
+uint16_t NetworkButton(UserData *shell);
+
+// For the agent interface: the bot of this copy, or nullptr, and what it is doing.
+const World::TBot *Get();
+const char *StageName();
+
+}
+
 #endif
