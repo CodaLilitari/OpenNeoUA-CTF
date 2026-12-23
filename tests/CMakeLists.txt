@@ -99,6 +99,8 @@ add_executable(test_net_lobby_flags test_net_lobby_flags.cpp)
 add_test(NAME net_lobby_flags COMMAND test_net_lobby_flags)
 add_executable(test_speech_factions test_speech_factions.cpp ${ENGINE}/world/speech.cpp)
 add_test(NAME speech_factions COMMAND test_speech_factions)
+add_executable(test_flagmatch test_flagmatch.cpp ${ENGINE}/world/flagmatch.cpp)
+add_test(NAME flagmatch COMMAND test_flagmatch)
 add_executable(test_net_connfail test_net_connfail.cpp)
 add_test(NAME net_connfail COMMAND test_net_connfail)
 

@@ -1073,6 +1073,11 @@ bool NC_STACK_ypabact::GetFightMotivation(float *arg)
         energyMax = arg81.enrg_sum;
     }
 
-    return World::SquadFightMotivation(_aggr, (_status_flg & BACT_STFLAG_ESCAPE) != 0,
-                                       energy, energyMax, arg);
+    if ( World::SquadFightMotivation(_aggr, (_status_flg & BACT_STFLAG_ESCAPE) != 0,
+                                     energy, energyMax, arg) )
+        return true;
+
+    // Capture the Flag: the AI's squads do not go home for repairs.
+    return World::FightMotivationUsesEnergy(_aggr) && _world->_arena.IsCTF() && _host_station &&
+           (_host_station != _world->_userRobo || _world->IsSpectatorControlled());
 }

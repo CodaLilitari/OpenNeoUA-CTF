@@ -369,13 +369,13 @@ size_t NC_STACK_ypaworld::ypaworld_func148(ypaworld_arg148 *arg)
     facts.occupied = UserInSec;
     facts.protectedCell = cell.PurposeType == cellArea::PT_TECHUPGRADE ||
                           cell.PurposeType == cellArea::PT_GATECLOSED ||
-                          cell.PurposeType == cellArea::PT_GATEOPENED;
+                          cell.PurposeType == cellArea::PT_GATEOPENED ||
+                          ArenaIsFlagHome(arg->CellId);
     facts.deactivatedTech = cell.PurposeType == cellArea::PT_TECHDEACTIVE;
 
     arg->refusal = World::BuildStart::Check(facts);
     if ( arg->refusal != World::BuildStart::Refusal::None )
         return 0;
-
     if ( cell.PurposeType == cellArea::PT_POWERSTATION )
         PowerStationErase(&cell);
 
