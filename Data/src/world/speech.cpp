@@ -92,10 +92,10 @@ const char *FactionPackRoot(int owner)
     // and Mykonians (3) keep them; these four factions have their own packs.
     switch (owner)
     {
-    case 2: return "sounds/speech/voicepacks/sulgogars-mp";
-    case 4: return "sounds/speech/voicepacks/taerkasten-mp";
-    case 5: return "sounds/speech/voicepacks/black-sect-mp";
-    case 6: return "sounds/speech/voicepacks/ghorkov-mp";
+    case 2: return "sounds/speech/voicesets/sulgogars-mp";
+    case 4: return "sounds/speech/voicesets/taerkasten-mp";
+    case 5: return "sounds/speech/voicesets/black-sect-mp";
+    case 6: return "sounds/speech/voicesets/ghorkov-mp";
     default: return "";
     }
 }

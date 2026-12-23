@@ -235,7 +235,7 @@ __pycache__/
 *.py[cod]
 
 # Multiplayer voices made for this fork.
-!/Data/Sounds/Speech/Voicepacks/black-sect-mp/
-!/Data/Sounds/Speech/Voicepacks/sulgogars-mp/
-!/Data/Sounds/Speech/Voicepacks/ghorkov-mp/
-!/Data/Sounds/Speech/Voicepacks/taerkasten-mp/
+!/Data/Sounds/Speech/Voicesets/black-sect-mp/
+!/Data/Sounds/Speech/Voicesets/sulgogars-mp/
+!/Data/Sounds/Speech/Voicesets/ghorkov-mp/
+!/Data/Sounds/Speech/Voicesets/taerkasten-mp/
