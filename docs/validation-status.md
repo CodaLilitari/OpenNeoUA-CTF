@@ -1,4 +1,52 @@
-# Development validation status
+# Tests
+
+What was tested, how, and what was not. The newest entry comes first. Older entries describe
+the state of their time: file names and hashes in them belong to the old folder layout.
+
+## On the current engine (22 December 2026, Red)
+
+Everything of this fork was moved to TeuZzZ's version of 20 December 2026 (`d101079`). All of
+this ran on one Linux computer without a graphics card, with software graphics.
+
+**Automatic tests.** The 33 C++ tests and the seven Python test files in `tests/` pass.
+TeuZzZ's own tests in `Data/src/world/tests` give the same result on his version and on his
+version with everything we offer him: 67 of his 80 pass. Eight use Windows functions and do
+not compile on Linux, five need game files that are not in the repository. The three new ones
+pass.
+
+**Network games**
+
+- Two players on The Artificial, first with TeuZzZ's version, then with the `netcode` branch,
+  with the units of every player counted on both sides. His version: from the start each
+  player has 13 and 14 units too many of the other one; after 200 seconds one asks the other
+  for a full update, and three turrets of a Host Station are lost by it. A new Mykonian radar
+  station loses its gun when the other player's game hangs for two seconds meanwhile. The
+  branch: the same units with the same numbers on both sides the whole time, no update.
+- Six players, five of them bots at Veteran, 20 minutes on the six-faction version of The
+  Artificial: no update was needed, and nobody missed a unit. The host got 21 packets a second
+  from one player at most; the limit is 200.
+- By hand at 640x480 and 1280x720: joining by address, a wrong address, no host, joining a
+  match that has started, two players with the same name (the second one gets a number
+  behind it), leaving, a second game with the roles swapped,
+  the six-player lobby with the Black Sect and the Sulgogars, and the lobby of a map of the
+  original game next to TeuZzZ's, which looks the same.
+- @@NETASAN@@
+- Two players on The Artificial, one with the Linux build and one with the Windows build under
+  Wine, for four and a half minutes, with new units and a new building: the same units with
+  the same numbers and the same energy on both sides.
+
+**Arenas**: see [there](psx-ctf.md#how-it-was-checked).
+
+**The campaign** starts as before, also after an arena.
+
+**Builds.** Clang 18 and GCC 13 on Ubuntu 24.04, and GCC 13 for Windows. The Windows build ran
+under Wine 11: the menus, the match above, arenas in both modes, and four of the tests that
+link the whole engine.
+
+**Not tested:** a real Windows PC, two computers in different networks, an evening of people
+playing.
+
+## Development of the six-faction fork
 
 Recorded 2026-11-01. These results concern the six-faction extension based on
 upstream `ebf9f9f7abcb49387b2752e5855eb0098bf92ef9`.

@@ -1521,6 +1521,7 @@ OpenNeoUA uses .cfg files as the modern script/Game Config layout while retainin
 - 🟢 `Data/Scripts/Inet_ypa.scr` — Vanilla Internet multiplayer compatibility entrypoint that forwards to Multiplayer_Internet.cfg.
 - 🟢 `OpenNeoUA` / `OpenNeoUA.exe` (Launcher CLI) — Launches the classic Launcher UI by default. Supports `--play` (starts `bin/OpenNeoUA_Engine` immediately), `--studio` (opens OpenNeoUA Studio with `ONUA_DATA` set), `--data <folder>` (selects and remembers the `Data` folder), `--version` (prints the `VERSION` file), and `--help`.
 - 🟢 `bin/OpenNeoUA_Engine` (Startup path flags) — Accepts `--gamedir <folder>` (sets the working directory to the game root) and `--data <folder>` (resolves the parent game root when pointing at `Data/`). When launched directly from `bin/` with no flags, automatically steps up to `..` if `../Data/OpenNeoUA.ini` exists.
+- 🟢 `bin/OpenNeoUA_Engine` (Arena flags) — `-arena <level> [ctf|dm] [easy|normal|hard]` starts a match against the AI on that multiplayer map, without the menu. `-simulate <minutes>` plays that much of it without drawing, as fast as the computer can, and quits; with `game.spectator_mode = yes` the AI plays every side. The log has every flag and the scores, in lines that begin with `Arena:`.
 
 ## OpenNeoUA.ini
 
@@ -1544,6 +1545,7 @@ OpenNeoUA.ini is loaded after Nucleus.ini: when a key exists in both files, Open
 - 🟢 `game.pause_on_focus_loss = yes` — Pauses single-player gameplay automatically when the game window loses focus or is minimized. `yes` or absent = enabled; `no` lets matches keep running in the background.
 - 🟢 `game.special_abilities = no` — Also exposed in the game options. yes enables Host Station Special Abilities in single player; no, absent or invalid = off, no button and no AI casting. Never active in network games.
 - 🟢 `game.faction_voices = yes` — Also exposed in the game options. yes or absent gives Black Sect, Ghorkov, Sulgogar and Taerkasten units voices of their own in network games; no = the original voices. A `speech_voiceset` in a script always comes first.
+- 🟢 `game.faction_voices = yes` — Also exposed in the game options. In network games the units of the Black Sect, the Sulgogars, the Ghorkovs and the Taerkasten speak with voices of their own. no = the original voices for everybody; absent = yes.
 - 🟢 `game.play_as_other_factions = yes` — Also exposed in the game options. Allows other factions to be selected and played from the briefing screen.
 - 🟢 `game.cockpit_camera = no` — Enables OpenNeoUA cockpit camera mode in gameplay. yes = enabled; no or absent = disabled.
 
@@ -1760,7 +1762,7 @@ Base configuration file of the engine. OpenNeoUA.ini is loaded after it and wins
 
 ### Network and multiplayer
 
-- 🔵 `net.versioncheck = on` — on requires network players to run the same version.
+- 🔵🟢 `net.versioncheck = on` — Has no effect. A host always refuses players whose network messages differ from its own (`ProtoVer` in `Data/src/world/net_protocol.h`).
 - 🔵 `net.waitstart = 150000` — Multiplayer: maximum wait in milliseconds before the match starts.
 - 🔵 `net.kickoff = 20000` — Multiplayer: milliseconds of silence after which a player is kicked.
 - 🔵 `netgame.exclusivegem = on` — Multiplayer: when a player takes a gem, the upgrade is broadcast to everyone.
@@ -2120,7 +2122,7 @@ Level-side settings override broader defaults where explicitly documented. This 
 
 - 🔵 `begin_robo` — Opens a Host Station of the level (7 at most). Closed by end.
 - 🔵 `owner = 1` — Owning faction (1 Resistance, 2 Sulgogar, 3 Mykonian, 4 Taerkasten, 5 Black Sect, 6 Ghorkov). The first Host Station of the file is the player's.
-- 🔵 `vehicle = 56` — ID of the Vehicle (model = robo) used as the Host Station.
+- 🔵🟢 `vehicle = 56` — ID of the Vehicle (model = robo) used as the Host Station. In network games it counts for the Black Sect and the Sulgogars only; the other four factions always get their own Host Station.
 - 🔵 `sec_x = 8` — Sector column. Places the Host Station at the center of that sector.
 - 🔵 `sec_y = 5` — Sector row.
 - 🔵 `pos_x = 9960` — X position in world units (alternative to sec_x). A sector is 1200 x 1200 units. Avoid coordinates ending in 0 or 5, which sit on sector edges.
@@ -2183,8 +2185,8 @@ In single player, all living Host Stations of the same faction share their squad
 - 🔵 `type = 3` — Sound played by the upgrade, from 0 to 6.
 - 🔵 `script = data:scripts/gem1.scr` — Optional script run by the gem. The file must exist.
 - 🔵 `msg_default = New_technology` — Message displayed. A language line `msg_<language>` wins when that language is active.
-- 🔵 `nw_vproto_num = 11_12` — Vehicle numbers (up to 4) listed as newly available in the briefing.
-- 🔵 `nw_bproto_num = 5` — Building numbers (up to 4) listed as newly available.
+- 🔵🟢 `nw_vproto_num = 11_12` — Vehicle numbers shown as newly available, one for each faction in this order: Resistance, Ghorkov, Mykonian, Taerkasten, Black Sect, Sulgogar. The last two are new in OpenNeoUA and may be left out.
+- 🔵🟢 `nw_bproto_num = 5` — Building numbers shown as newly available, in the same order.
 - 🔵 `begin_action` — Opens the list of changes applied when the gem is collected (modify_vehicle, modify_weapon, modify_building). Closed by end_action.
 - 🔵 `mb_status = known` — Briefing visibility (known, unknown, hidden).
 

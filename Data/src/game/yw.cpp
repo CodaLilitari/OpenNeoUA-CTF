@@ -229,7 +229,7 @@ size_t NC_STACK_ypaworld::Init(IDVList &stak)
     ApplyNucleusViewDistanceOverrides();
     _doEnergyRecalc = stak.Get<bool>(YW_ATT_DOENERGYRECALC, true);
 
-    _buildDate = stak.Get<std::string>(YW_ATT_BUILD_DATE, "") + "-six-factions-mp1";
+    _buildDate = stak.Get<std::string>(YW_ATT_BUILD_DATE, "") + "-ctf";
 
     for (char &chr : _buildDate)
     {

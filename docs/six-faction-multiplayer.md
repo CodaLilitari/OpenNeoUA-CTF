@@ -47,7 +47,7 @@ wire structure and lobby capacity have changed. The real transport handshake
 uses the shared service identity `OpenNeoUA:six-factions:1`; host and client use
 that identity before accepting application packets. Upstream clients use a
 different identity and cannot join these sessions. Any separate session server
-must use the same fork identity. The `-six-factions-mp1` build label is informational,
+must use the same fork identity. The `-ctf` behind the build label is informational,
 not the compatibility check. This separates incompatible protocols; it does not
 authenticate players or change the inherited peer-trust design.
 
