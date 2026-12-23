@@ -46,8 +46,15 @@ pass.
 under Wine 11: the menus, the match above, arenas in both modes, and four of the tests that
 link the whole engine.
 
-**Not tested:** a real Windows PC, two computers in different networks, an evening of people
-playing.
+**The two workflows on GitHub** build, test and package the fork, one on Ubuntu 24.04 with GCC
+([run](https://github.com/CodaLilitari/OpenNeoUA-CTF/actions/runs/51260500399)), one on a real
+Windows Server 2025 with Clang and MSYS2's UCRT64
+([run](https://github.com/CodaLilitari/OpenNeoUA-CTF/actions/runs/51261870113)). 32 of 32 tests
+pass on both; the 33rd needs a hidden window and is not built there. With the original game's
+data added, both packages start, the Windows one under Wine, and an arena runs in it.
+
+**Not tested:** playing on a real Windows PC, two computers in different networks, an evening of
+people playing.
 
 ## Development of the six-faction fork
 

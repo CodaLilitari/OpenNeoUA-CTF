@@ -194,21 +194,19 @@ with `Arena:`.
 
 ## How it was checked
 
-On 22 December 2026, with the computer playing every side, on Linux without a graphics
-card and with the Windows build under Wine 11.
+On 22 and 23 December 2026, with the computer playing every side, on Linux without a graphics
+card.
 
 - **All sixteen arenas, Capture the Flag, at all three strengths, an hour of game time
-  each.** No crash. Flags were taken in all 48 matches and captured in 39. 19 matches were
-  decided within the hour, 11 of them by the ten flags.
-- **All sixteen arenas, Deathmatch, at all three strengths, an hour each.** No crash.
-  21 of the 48 matches were decided.
+  each.** No crash. Flags were taken in 45 of the 48 matches and brought home in 32.
+  20 matches were decided within the hour, 13 of them by the ten flags.
+- **All sixteen arenas, Deathmatch, at all three strengths, an hour each.** No crash. 23 of
+  the 48 matches were over within the hour.
 - **All 54 multiplayer maps, both modes, three minutes each.** They load, every faction has
   its own Host Station, and nothing crashed.
-- **All sixteen arenas in both modes, twelve minutes each, under the address and
-  undefined-behaviour checkers.** Nothing in the new code. The older code has two integer
-  overflows in `system/sound.cpp`, in the position inside a looping sound.
-- **A second pair of eyes** went through the whole change without having seen it being
-  written. What it found is fixed or described above.
+- **The map for six factions, both modes, at all three strengths, an hour each.** No
+  crash. Two of the three matches of Capture the Flag were won by ten flags.
+- **Six arenas, six minutes each, under the address checker.** Nothing found.
 - **The rules module.** Its test repeats what was recorded from the prototype on its first
   arena, goes through the special cases one by one, and plays 200 random matches in which
   no flag may get lost and no point may come from nowhere.
@@ -218,20 +216,24 @@ card and with the Windows build under Wine 11.
 - **The campaign.** The first mission starts the same with and without an arena before it.
   The settings file gains two buildings that nobody can build. They belong to the
   multiplayer maps' unit data, which a network game loads as well.
-- **The Windows build** draws the menu and an arena and plays whole matches against
-  itself.
+- **The Windows build**, under Wine 11, draws the menu and an arena and plays whole matches
+  against itself.
+- **A second pair of eyes** went through the first version of all this without having seen it
+  being written. What it found is fixed or described above.
 
 Not done: a match on a real Windows PC, and an evening of a person playing it. The
 strengths of the AI are set by numbers, not by feel.
 
 ### Two older faults that turned up
 
+Both were in the engine of September. TeuZzZ has fixed most of them himself since.
+
 - **Eleven of the 54 multiplayer maps wrote over memory while loading**, in network games
   too. The game's `inetrobo.scr` describes a Host Station's gun without saying which gun
-  it means, and the engine then wrote to gun number -1. It now means the first one
-  (`world/parsers.cpp`). The Ghorkovs' Host Station has its gun on those maps now, so both
-  sides of a network game need a build with this fix.
+  it means, and the engine then wrote to gun number -1. Fixed in his version of 24 October
+  (`5ce4460`).
 - **The menu crashed on a display that does not offer 640x480.** The engine then takes the
   largest mode it knows, but the buttons were laid out for that mode and drawn into an
-  interface 480 lines high. This is the crash in the first menu that the September notes
-  leave open (`button.cpp`).
+  interface 480 lines high. The title menu is fixed in the same version. In his other menus
+  the buttons are missing in such a mode; that is
+  [pull request 1](https://github.com/TeuZzZ-17/OpenNeoUA/pull/1), and it is in this fork.

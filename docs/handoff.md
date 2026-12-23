@@ -25,11 +25,14 @@ from TeuZzZ's `main`. Keep the branches until their pull requests are merged or 
 | `menu-buttons-canvas` | Menu buttons in modes taller than 480 lines ([1](https://github.com/TeuZzZ-17/OpenNeoUA/pull/1)) |
 | `linux-build` | It builds and starts on Linux again ([2](https://github.com/TeuZzZ-17/OpenNeoUA/pull/2)) |
 | `shutdown-order` | The crash on every exit ([3](https://github.com/TeuZzZ-17/OpenNeoUA/pull/3)) |
-| `netcode` | Network games: the faults, the version check, the reasons for a failed join |
-| `six-factions-mp` | Six players, Black Sect and Sulgogars. Contains `netcode` |
-| `arena` | The multiplayer maps against the AI, Deathmatch |
-| `capture-the-flag` | Capture the Flag. Contains `arena` |
-| `squad-escape` | Squads that have fled stay away until they have half of their energy |
+| `netcode` | Network games: the faults, the version check, the reasons for a failed join ([4](https://github.com/TeuZzZ-17/OpenNeoUA/pull/4)) |
+| `six-factions-mp` | Six players, Black Sect and Sulgogars. Contains `netcode` ([5](https://github.com/TeuZzZ-17/OpenNeoUA/pull/5)) |
+| `arena` | The multiplayer maps against the AI, Deathmatch ([7](https://github.com/TeuZzZ-17/OpenNeoUA/pull/7)) |
+| `capture-the-flag` | Capture the Flag. Contains `arena` ([8](https://github.com/TeuZzZ-17/OpenNeoUA/pull/8)) |
+| `squad-escape` | Squads that have fled stay away until they have half of their energy ([6](https://github.com/TeuZzZ-17/OpenNeoUA/pull/6)) |
+
+*Allow edits by maintainers* is off in all of them. This repository has workflows now, and
+with them GitHub would give away access to its secrets together with the branch.
 
 Not offered: the bots, the interface for AI agents, ENet as a second transport, the voices,
 the map tool, the scripts for packages and live tests. They depend on more of this fork, or
@@ -81,7 +84,7 @@ Among themselves the branches only conflict in those text numbers.
 - `tools/linux/live`: several copies of the game on one Linux computer without a graphics
   card, each on a screen of its own, joined into one match, with bots
   ([how](agent-control.md)).
-- `bin/OpenNeoUA_Engine -arena LEVEL ctf hard -simulate 60` plays an hour in a minute or two
+- `bin/OpenNeoUA_Engine -arena LEVEL ctf hard -simulate 60` plays an hour in a few minutes
   ([more](psx-ctf.md#trying-it-without-playing)). For every map at once, start one run per map
   and strength with a copy of `Data/Env`, `Data/SAVE` and the two `ini` files for each,
   because the game writes to them, and count the `Arena:` lines of the logs.
@@ -91,7 +94,8 @@ Among themselves the branches only conflict in those text numbers.
 - Ubuntu 24.04 has no SDL3. `tools/linux/sdl3.sh` builds it. `mesa-vulkan-drivers` has a
   Vulkan driver that needs no graphics card, and Xvfb is enough of a screen.
 - The Windows version can be built on Linux with `g++-mingw-w64-x86-64-posix` and the MSYS2
-  `mingw64` packages the README names, unpacked into one folder. Point CMake at the cross
+  `mingw64` packages the README names, unpacked into one folder (three of them are gone from
+  MSYS2 since; see [Windows](windows-build.md)). Point CMake at the cross
   compiler with a toolchain file, set `PKG_CONFIG_SYSROOT_DIR` to the folder and
   `PKG_CONFIG_LIBDIR` to its `mingw64/lib/pkgconfig`, and give the `LUA_*` and `OPENAL_*`
   paths by hand. Wine 11 from WineHQ runs the result. Ubuntu's own Wine 9 does not.
