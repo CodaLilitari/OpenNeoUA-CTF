@@ -186,3 +186,10 @@
 3345 = Sky and Fog
 3346 = Performance
 3347 = Support
+3355 = Could not join %s
+3356 = There is no such address.
+3357 = No answer. Is UDP port 61234 open there?
+3358 = The game is full or has started.
+3359 = Your name is taken there.
+3360 = The host has another version of the game.
+3361 = The connection broke off.
