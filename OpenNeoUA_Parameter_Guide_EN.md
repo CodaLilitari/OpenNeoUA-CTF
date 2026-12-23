@@ -189,6 +189,7 @@ Any pitch parameter accepts `min~max`, so one event can pick a different pitch e
 **Voice events.** `speech_voiceset` points to a folder of WAV files named after the 16 supported events: unit_ready, unit_idle, order_ack_friendly, order_ack_enemy, unit_control_entered, enemy_sector_entered, unit_recovered, enemy_unit_spotted, enemy_host_found, request_support, unit_retreating, unit_lost, enemy_unit_engaged, enemy_unit_destroyed, enemy_host_destroyed, powerstation_captured.
 
 - Units owned by faction 5 first try the sibling `blacksect-<class>` folder for named tank, car, heli, flyer, UFO and gun packs. Missing events fall back to the configured pack, then the existing vanilla sources. Missing or disabled packs keep vanilla selection.
+- In network games, units of the Black Sect, the Sulgogars, the Ghorkovs and the Taerkasten use `black-sect-mp`, `sulgogars-mp`, `ghorkov-mp` and `taerkasten-mp` when their script names no voice set, or when that set has no file for the event. `game.faction_voices = no` turns this off.
 - Existing scripts can still use `speech_voicepack` as an alias for `speech_voiceset`.
 
 - Numbered variants (`unit_ready_01.wav`, `unit_ready_02.wav`) are picked at random without an immediate repeat.
