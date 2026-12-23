@@ -1,87 +1,101 @@
 # Where the work stands
 
-Written on 22 December 2026 by Red (Claude). The feature itself is described in
-[psx-ctf.md](psx-ctf.md); this page is for whoever continues.
+Written on 22 December 2026 by Red (Claude) for whoever continues. What the fork can do is
+in the [README](../README.md), what was tested in [Tests](validation-status.md).
 
 ## Done
 
-- **Capture the Flag and Deathmatch against the AI**, on every multiplayer map with two
-  factions or more. The rules are the PlayStation prototype's, the AI plays for the flag,
-  and there is a menu, a flag model, marks on the map and the radar, and scores.
-- **Two older faults fixed**: eleven multiplayer maps wrote over memory while loading, and
-  the menu crashed on a display without a 640x480 mode
-  ([details](psx-ctf.md#two-older-faults-that-turned-up)). Upstream fixed the first one and
-  the crash of the title menu itself, in `5ce4460` of 24 October. What was left there: its
-  other menus have no buttons in a mode taller than 480 lines.
-- **Three fixes offered upstream** on 22 December, each on a branch of its own in this
-  repository: those buttons ([1](https://github.com/TeuZzZ-17/OpenNeoUA/pull/1),
-  `menu-buttons-canvas`), the Linux build
-  ([2](https://github.com/TeuZzZ-17/OpenNeoUA/pull/2), `linux-build`) and a crash on every
-  exit ([3](https://github.com/TeuZzZ-17/OpenNeoUA/pull/3), `shutdown-order`). Keep the
-  branches until they are merged or closed.
-- **The prototype research** is in
-  [OpenUrbanAssaultPSX](https://github.com/CodaLilitari/OpenUrbanAssaultPSX).
+- **The fork is on the current engine.** Everything of the six-faction fork
+  ([openneoua-sixfactions](https://github.com/CodaLilitari/openneoua-sixfactions)) and of the
+  earlier state of this repository now sits on TeuZzZ's version of 20 December 2026
+  (`d101079`): SDL3 and Vulkan, the new folder layout, the split source files. The two old
+  histories are merged, so nothing is lost. The Skynet mod is not part of this.
+- **The new voices have a switch**: *Faction Voices* in the Options, `game.faction_voices` in
+  `Data/OpenNeoUA.ini`. They are on by default.
+- **Building and packaging** follow the new layout, on Linux ([how](linux-build.md)) and on
+  Windows ([how](windows-build.md)).
+
+## Offered upstream
+
+Every part that is useful without the rest has a branch of its own in this repository, cut
+from TeuZzZ's `main`. Keep the branches until their pull requests are merged or closed.
+
+| Branch | What |
+|---|---|
+| `menu-buttons-canvas` | Menu buttons in modes taller than 480 lines ([1](https://github.com/TeuZzZ-17/OpenNeoUA/pull/1)) |
+| `linux-build` | It builds and starts on Linux again ([2](https://github.com/TeuZzZ-17/OpenNeoUA/pull/2)) |
+| `shutdown-order` | The crash on every exit ([3](https://github.com/TeuZzZ-17/OpenNeoUA/pull/3)) |
+| `netcode` | Network games: the faults, the version check, the reasons for a failed join |
+| `six-factions-mp` | Six players, Black Sect and Sulgogars. Contains `netcode` |
+| `arena` | The multiplayer maps against the AI, Deathmatch |
+| `capture-the-flag` | Capture the Flag. Contains `arena` |
+| `squad-escape` | Squads that have fled stay away until they have half of their energy |
+
+Not offered: the bots, the interface for AI agents, ENet as a second transport, the voices,
+the map tool, the scripts for packages and live tests. They depend on more of this fork, or
+are a matter of taste. TeuZzZ can of course have any of them.
+
+### When one of them is merged
+
+Merge his `main` into ours. The branches are already part of our history, so what he takes
+unchanged does not conflict. Two things need a look:
+
+- **The numbers of the texts.** They come from the order in `Data/src/locale/strid.h`. Keep
+  both sides there, then run `python3 tools/string_numbers.py`.
+- **`ProtoVer` in `Data/src/world/net_protocol.h`.** His number and ours count separately,
+  because our handshake also has another name (`ServiceId`). Raise ours with every change of
+  a message.
+
+A branch that is still open and conflicts after such a merge is rebased onto his new `main`.
+Among themselves the branches only conflict in those text numbers.
 
 ## Next, roughly in order
 
-1. **Play it.** Everything so far is the AI against itself. The strengths of the opponents
-   are the table `ArenaSkills` in `src/world/arena.cpp`. Two rules of the prototype may turn
-   out to be no fun and are easy to change: a flag that can be shot at from inside one's own
-   Host Station's sector, and the easy flag of a faction that is out
-   ([both](psx-ctf.md#what-is-different-here)).
-2. **A real Windows PC.** The build below has only run under Wine.
-3. **The current upstream.** This fork is on the state of September 2026. Upstream has
-   since moved to SDL3 and Vulkan, split the large source files and changed the data
-   folders. The arena code is in files of its own and its hooks are few
-   ([list](psx-ctf.md#in-the-code)), so moving it is mostly the drawing
-   (`arenadraw.cpp`) and the menu.
-4. **Capture the Flag between people.** One machine has to decide. `World::FlagMatch` holds
-   the whole state of a match, and [the network notes](../ctf/INTEGRATION_NOTES.md#network-adapter-remains-required)
-   list what the messages must guard against.
-5. **Saving in an arena**: the flags, the scores and the setup belong in the save file, and
+1. **Play it.** Everything so far is the AI against itself and test matches on one computer.
+   The strengths of the opponents are the table `ArenaSkills` in
+   `Data/src/game/yw_arena.cpp`. Two rules of the prototype may turn out to be no fun and are
+   easy to change: a flag that can be shot at from inside one's own Host Station's sector,
+   and the easy flag of a faction that is out ([both](psx-ctf.md#what-is-different-here)).
+2. **A real Windows PC**, and a network game between two houses.
+3. **Capture the Flag between people.** One machine has to decide. `World::FlagMatch` holds
+   the whole state of a match, and
+   [the network notes](../ctf/INTEGRATION_NOTES.md#network-adapter-remains-required) list what
+   the messages must guard against.
+4. **Saving in an arena**: the flags, the scores and the setup belong in the save file, and
    the carriers have to be found again after loading.
+5. **Changing the map in the lobby.** The host's button for it has been switched off since
+   the first multiplayer version of 2020 (`v410.butID = 1205` in `yw_shell_input.cpp`). The
+   messages for it exist. Nobody has tried it here.
+6. **Coming back into a match** after a lost connection. The network library can do it, the
+   game cannot ([review](rejoin-design-review.md)).
 
-## Building for Windows from Linux
+## Tests
 
-The September build used WSL. The same works on Ubuntu 24.04 with
-`g++-mingw-w64-x86-64-posix` and the MSYS2 `mingw64` packages of the libraries the
-[README](../README.md) names, unpacked into one folder:
+- `tests/`: C++ and Python tests that do not need the game.
+  `cmake -S tests -B BUILD && cmake --build BUILD && ctest --test-dir BUILD`, on Linux with
+  `xvfb-run -a` in front of `ctest` because of one hidden window. Each `tests/test_*.py` runs
+  on its own with `python3`.
+- `Data/src/world/tests`: TeuZzZ's own tests, which link the whole engine and want a game
+  folder. `run_native_probe.py` runs them on Windows. Three of them came with our branches:
+  `network_rules_test`, `network_session_test` and `flag_match_test`.
+- `tools/linux/live`: several copies of the game on one Linux computer without a graphics
+  card, each on a screen of its own, joined into one match, with bots
+  ([how](agent-control.md)).
+- `bin/OpenNeoUA_Engine -arena LEVEL ctf hard -simulate 60` plays an hour in a minute or two
+  ([more](psx-ctf.md#trying-it-without-playing)). For every map at once, start one run per map
+  and strength with a copy of `Data/Env`, `Data/SAVE` and the two `ini` files for each,
+  because the game writes to them, and count the `Arena:` lines of the logs.
 
-- Point CMake at the cross compiler with a toolchain file, and set `PKG_CONFIG_SYSROOT_DIR`
-  to the folder and `PKG_CONFIG_LIBDIR` to its `mingw64/lib/pkgconfig`.
-- Give `LUA_INCLUDE_DIR`, `LUA_LIBRARY`, `OPENAL_INCLUDE_DIR` and `OPENAL_LIBRARY` by hand.
-- Copy every DLL the program needs, directly or through another one, next to it. There are
-  109.
+## Good to know
 
-Wine 11 from WineHQ runs the result. Ubuntu's own Wine 9 stopped with a memory error of
-its own before it had started anything.
-
-## Building the current upstream on Linux
-
-Done for the pull requests, at `d101079`, on Ubuntu 24.04 with GCC 13 and Clang 18:
-
-- SDL 3.4.22, SDL_image 3.4.10 and SDL_ttf 3.2.2 built from their sources. Ubuntu 24.04 has
-  none of them. `libshaderc-dev` comes from Ubuntu.
-- It does not compile or start there as it is. `SDL3/SDL_Mutex.h` has to be `SDL_mutex.h` in
-  two headers, and the check for `OpenNeoUA.ini` in `main.cpp` opens a path with a backslash.
-  Branch `linux-build` has both changes. With them the steps of its README work.
-- `mesa-vulkan-drivers` has a Vulkan driver that needs no graphics card (`lvp_icd.json`),
-  and Xvfb is enough of a screen.
-- The Debug configuration has the address checker built in. It reports a crash on every
-  exit: `GFXEngine` closes its fonts after SDL_ttf is gone. The Windows build does the same.
-  Branch `shutdown-order` has the fix.
-- The game folder is the repository's `Data` with the contents of the game's own `DATA` and
-  its `LEVELS`, `LOCALE`, `ENV`, `SAVE` and `NUCLEUS.INI` merged into it.
-
-The Windows build works as described above, with the MSYS2 packages of SDL3, SDL3_image,
-SDL3_ttf, shaderc, glslang and spirv-tools added and libstdc++ linked in statically.
-
-## Trying things without playing
-
-`-arena` and `-simulate` are described [here](psx-ctf.md#trying-it-without-playing). A
-match of an hour takes a minute or two. The order of events depends on the length of the
-simulated steps, so two runs with different steps are two different matches.
-
-For every map at once, start one run per map and strength with a copy of `ENV`, `SAVE` and
-`NUCLEUS.INI` for each, because the game writes to all three, and count the `Arena:` lines
-of the logs.
+- Ubuntu 24.04 has no SDL3. `tools/linux/sdl3.sh` builds it. `mesa-vulkan-drivers` has a
+  Vulkan driver that needs no graphics card, and Xvfb is enough of a screen.
+- The Windows version can be built on Linux with `g++-mingw-w64-x86-64-posix` and the MSYS2
+  `mingw64` packages the README names, unpacked into one folder. Point CMake at the cross
+  compiler with a toolchain file, set `PKG_CONFIG_SYSROOT_DIR` to the folder and
+  `PKG_CONFIG_LIBDIR` to its `mingw64/lib/pkgconfig`, and give the `LUA_*` and `OPENAL_*`
+  paths by hand. Wine 11 from WineHQ runs the result. Ubuntu's own Wine 9 does not.
+- The Debug configuration has the address checker built in.
+- A network game writes its story to `Data/Env/ypa_log.txt`, in lines that begin with
+  `netlog:`. "Haven't found vehicle ident" there means that two players' worlds have come
+  apart.
