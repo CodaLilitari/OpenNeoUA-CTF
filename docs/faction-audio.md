@@ -282,7 +282,7 @@ generations that really leave silence between calls, or the version 3
 procedural renderer. To put a version 3 file back for one slot:
 
 ```text
-git checkout red/review-fixes -- Sounds/Speech/Voicepacks/sulgogars-mp/<file>.wav
+git show 5a6c815e:Sounds/Speech/Voicepacks/sulgogars-mp/FILE.wav > Data/Sounds/Speech/Voicesets/sulgogars-mp/FILE.wav
 ```
 
 ## Levels and render
@@ -334,13 +334,18 @@ The runtime files correlate at least 0.9741 with a 22050 Hz reference rendering.
 lowest values are two-part cues, whose second part sits half a sample off that
 reference's grid.
 
-## Install and routing
+## Where the files are, and the switch
 
-Copy the four faction directories into `Data/Sounds/speech/voicepacks/` of a
-test runtime. Keep this README and the manifest outside that directory. In
-multiplayer, the engine looks up a unit's sounds in this order:
+The four faction directories are in `Data/Sounds/Speech/Voicesets/` of this
+repository. Nothing has to be installed.
 
-1. any explicit unit-specific pack;
+*Faction Voices* in the Options switches them off and on, and so does
+`game.faction_voices` in `Data/OpenNeoUA.ini`. They are on by default. With the
+switch off, every unit has the voice it has in the original game.
+
+In multiplayer, the engine looks up a unit's sounds in this order:
+
+1. any explicit unit-specific voice set (`speech_voiceset`);
 2. the owner's default pack: `black-sect-mp` (5), `sulgogars-mp` (2),
    `ghorkov-mp` (6) or `taerkasten-mp` (4) (`FactionPackRoot` in
    `Data/src/world/speech.cpp`);

@@ -1545,7 +1545,6 @@ OpenNeoUA.ini is loaded after Nucleus.ini: when a key exists in both files, Open
 - 🟢 `game.pause_on_focus_loss = yes` — Pauses single-player gameplay automatically when the game window loses focus or is minimized. `yes` or absent = enabled; `no` lets matches keep running in the background.
 - 🟢 `game.special_abilities = no` — Also exposed in the game options. yes enables Host Station Special Abilities in single player; no, absent or invalid = off, no button and no AI casting. Never active in network games.
 - 🟢 `game.faction_voices = yes` — Also exposed in the game options. yes or absent gives Black Sect, Ghorkov, Sulgogar and Taerkasten units voices of their own in network games; no = the original voices. A `speech_voiceset` in a script always comes first.
-- 🟢 `game.faction_voices = yes` — Also exposed in the game options. In network games the units of the Black Sect, the Sulgogars, the Ghorkovs and the Taerkasten speak with voices of their own. no = the original voices for everybody; absent = yes.
 - 🟢 `game.play_as_other_factions = yes` — Also exposed in the game options. Allows other factions to be selected and played from the briefing screen.
 - 🟢 `game.cockpit_camera = no` — Enables OpenNeoUA cockpit camera mode in gameplay. yes = enabled; no or absent = disabled.
 
