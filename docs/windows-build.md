@@ -2,17 +2,20 @@
 
 The short way is `OpenNeoUA_Tools.bat`, see the
 [README](../README.md#windows-msys2-mingw64--python-310). This page is about the script of
-this fork, which also runs the tests and makes a package. It works in the MSYS2 **MINGW64**
+this fork, which also runs the tests and makes a package. It works in the MSYS2 **UCRT64**
 shell:
 
 ```sh
-pacman -S --needed mingw-w64-x86_64-toolchain mingw-w64-x86_64-clang mingw-w64-x86_64-lld \
-  mingw-w64-x86_64-cmake mingw-w64-x86_64-ninja mingw-w64-x86_64-pkgconf \
-  mingw-w64-x86_64-python mingw-w64-x86_64-sdl3 mingw-w64-x86_64-sdl3-image \
-  mingw-w64-x86_64-sdl3-ttf mingw-w64-x86_64-shaderc mingw-w64-x86_64-openal \
-  mingw-w64-x86_64-libvorbis mingw-w64-x86_64-ffmpeg mingw-w64-x86_64-lua
+P=mingw-w64-ucrt-x86_64
+pacman -S --needed $P-toolchain $P-clang $P-lld $P-cmake $P-ninja $P-pkgconf $P-python \
+  $P-sdl3 $P-sdl3-image $P-sdl3-ttf $P-shaderc $P-openal $P-libvorbis $P-ffmpeg $P-lua
 bash tools/windows/build.sh /c/OpenNeoUA-Build-Lab/windows
 ```
+
+The README still names the packages of MINGW64. MSYS2 is
+[phasing that environment out](https://www.msys2.org/news/) and no longer has all of them: on
+23 December 2026 `sdl3-image`, `sdl3-ttf` and `lua` were gone. Where they are installed
+already, everything works there too.
 
 The folder has to be outside of the checkout. `package/OpenNeoUA-windows-x86_64.zip` in it is
 a clean checkout with `OpenNeoUA.exe`, `bin/OpenNeoUA_Engine.exe` and every DLL the engine
@@ -26,7 +29,8 @@ hand and keeps its package for fourteen days.
 
 The same program can be built on Linux:
 
-- `g++-mingw-w64-x86-64-posix`, and the MSYS2 packages named above unpacked into one folder.
+- `g++-mingw-w64-x86-64-posix`, and MSYS2's MINGW64 packages of the same names unpacked into
+  one folder. That compiler does not go with the UCRT64 ones.
 - A CMake toolchain file with the cross compiler; `PKG_CONFIG_SYSROOT_DIR` set to that folder
   and `PKG_CONFIG_LIBDIR` to its `mingw64/lib/pkgconfig`; `LUA_INCLUDE_DIR`, `LUA_LIBRARY`,
   `OPENAL_INCLUDE_DIR` and `OPENAL_LIBRARY` by hand.

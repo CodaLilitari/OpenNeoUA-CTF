@@ -69,7 +69,7 @@ def main():
     parser.add_argument('--source', type=Path, required=True)
     parser.add_argument('--binary', type=Path, required=True, help='built OpenNeoUA_Engine.exe')
     parser.add_argument('--launcher', type=Path, required=True, help='built OpenNeoUA.exe')
-    parser.add_argument('--prefix', type=Path, required=True, help='Official MSYS2 mingw64 prefix')
+    parser.add_argument('--prefix', type=Path, required=True, help='Official MSYS2 prefix, /ucrt64 or /mingw64')
     parser.add_argument('--output', type=Path, required=True)
     args = parser.parse_args()
     source, binary, launcher, prefix, output = (p.resolve() for p in (args.source, args.binary, args.launcher, args.prefix, args.output))

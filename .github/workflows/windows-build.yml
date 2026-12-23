@@ -7,7 +7,7 @@ permissions:
   contents: read
 
 jobs:
-  windows-mingw64:
+  windows-ucrt64:
     runs-on: windows-2025
     timeout-minutes: 90
     defaults:
@@ -19,15 +19,17 @@ jobs:
           persist-credentials: false
       - uses: msys2/setup-msys2@v2
         with:
-          msystem: MINGW64
+          msystem: UCRT64
           update: true
           install: >-
-            mingw-w64-x86_64-toolchain mingw-w64-x86_64-clang mingw-w64-x86_64-lld
-            mingw-w64-x86_64-cmake mingw-w64-x86_64-ninja mingw-w64-x86_64-pkgconf
-            mingw-w64-x86_64-python mingw-w64-x86_64-sdl3 mingw-w64-x86_64-sdl3-image
-            mingw-w64-x86_64-sdl3-ttf mingw-w64-x86_64-shaderc
-            mingw-w64-x86_64-openal mingw-w64-x86_64-libvorbis
-            mingw-w64-x86_64-ffmpeg mingw-w64-x86_64-lua
+            mingw-w64-ucrt-x86_64-toolchain mingw-w64-ucrt-x86_64-clang
+            mingw-w64-ucrt-x86_64-lld mingw-w64-ucrt-x86_64-cmake
+            mingw-w64-ucrt-x86_64-ninja mingw-w64-ucrt-x86_64-pkgconf
+            mingw-w64-ucrt-x86_64-python mingw-w64-ucrt-x86_64-sdl3
+            mingw-w64-ucrt-x86_64-sdl3-image mingw-w64-ucrt-x86_64-sdl3-ttf
+            mingw-w64-ucrt-x86_64-shaderc mingw-w64-ucrt-x86_64-openal
+            mingw-w64-ucrt-x86_64-libvorbis mingw-w64-ucrt-x86_64-ffmpeg
+            mingw-w64-ucrt-x86_64-lua
       - name: Build, test and package outside the checkout
         run: bash tools/windows/build.sh "$(cygpath "$RUNNER_TEMP")/openneoua-windows-build"
       - name: Retain package and evidence

@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
-# Run from the official MSYS2 MINGW64 shell; generated files stay external.
+# Run from the official MSYS2 UCRT64 shell; generated files stay external. MINGW64 works as
+# well where its packages are still installed; MSYS2 has been removing them since 2026.
 set -euo pipefail
 source_root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd -P)
 lab=${1:?Usage: bash tools/windows/build.sh /absolute/external/build-directory}
 lab=$(realpath -m -- "$lab")
 case "$lab/" in "$source_root/"*) echo 'Build output must be outside the source tree.' >&2; exit 2;; esac
-[[ ${MSYSTEM:-} == MINGW64 ]] || { echo 'Use the MSYS2 MINGW64 shell.' >&2; exit 2; }
+case "${MSYSTEM:-}" in UCRT64|MINGW64) ;; *) echo 'Use the MSYS2 UCRT64 shell.' >&2; exit 2;; esac
 jobs=${JOBS:-2}
 case "$jobs" in 1|2) ;; *) echo 'JOBS must be 1 or 2.' >&2; exit 2;; esac
 mkdir -p -- "$lab/engine" "$lab/tests" "$lab/logs" "$lab/tmp" "$lab/package"
