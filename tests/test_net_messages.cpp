@@ -3,7 +3,7 @@
 // build. Every sender
 // prepares its message with NetMsgClear(), which must leave no byte of the
 // previous storage contents: padding goes onto the wire byte for byte.
-#include "../src/game/yw_net_msgs.h"
+#include "../Data/src/game/yw_net_msgs.h"
 #include "require.h"
 #include <cstring>
 #include <iostream>

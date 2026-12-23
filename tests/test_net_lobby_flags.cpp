@@ -1,7 +1,7 @@
 // Unattended lobby flags (src/world/net_lobby_flags.h): parsing, validation
 // and the screen-by-screen driver against a simulated multiplayer shell.
 // Explicit checks (no assert), so the test also fails in NDEBUG builds.
-#include "../src/world/net_lobby_flags.h"
+#include "../Data/src/world/net_lobby_flags.h"
 #include <cstdlib>
 #include <iostream>
 #include <string>

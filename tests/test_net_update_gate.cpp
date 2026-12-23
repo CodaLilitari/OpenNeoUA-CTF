@@ -1,5 +1,5 @@
 // REQUPDATE/UPDATE pacing (src/world/net_update_gate.h).
-#include "../src/world/net_update_gate.h"
+#include "../Data/src/world/net_update_gate.h"
 #include "require.h"
 #include <iostream>
 

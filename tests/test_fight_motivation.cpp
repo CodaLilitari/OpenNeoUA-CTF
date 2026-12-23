@@ -1,5 +1,5 @@
 // Squad fight motivation and the retail retreat rule (src/world/fight_motivation.h).
-#include "../src/world/fight_motivation.h"
+#include "../Data/src/world/fight_motivation.h"
 #include "require.h"
 #include <initializer_list>
 #include <iostream>

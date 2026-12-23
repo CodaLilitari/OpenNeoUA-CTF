@@ -1,5 +1,5 @@
-#include "../src/world/net_factions.h"
-#include "../src/world/net_faction_selection.h"
+#include "../Data/src/world/net_factions.h"
+#include "../Data/src/world/net_faction_selection.h"
 #include "require.h"
 #include <array>
 #include <cstdlib>

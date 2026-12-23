@@ -1,7 +1,7 @@
 // World::BuildStart (src/world/build_start.h): the refusals of
 // NC_STACK_ypaworld::ypaworld_func148, which a network peer also applies to a
 // remote UAMSG_STARTBUILD.
-#include "../src/world/build_start.h"
+#include "../Data/src/world/build_start.h"
 #include "require.h"
 
 #include <cstring>

@@ -1,8 +1,8 @@
 // ZNDEnet adapter loopback: windp-facing session/user/event semantics over
-// EnetTransport. Requires SDL2/SDL2_net (ZNDNet base) like test_net_transport.
-#include "../src/netlib/enet_znd.h"
-#include "../src/world/net_protocol.h"
-#include <SDL.h>
+// EnetTransport. Requires SDL3 (ZNDNet base) like test_net_transport.
+#include <SDL3/SDL.h>
+#include "../Data/src/netlib/enet_znd.h"
+#include "../Data/src/world/net_protocol.h"
 #include <chrono>
 #include <cstring>
 #include <iostream>
@@ -34,8 +34,8 @@ static bool WaitEvent(::ZNDNet::ZNDNet &node, bool system, std::uint32_t want,
 
 static void Run()
 {
-    Check(SDL_Init(0) == 0, "SDL_Init failed");
-    Check(SDLNet_Init() == 0, "SDLNet_Init failed");
+    Check(SDL_Init(0), "SDL_Init failed");
+    Check(Net::Init(), "the socket layer did not start");
     const std::string protocol = World::NetProtocol::ServiceId;
 
     ZNDEnet host(protocol);
@@ -45,7 +45,7 @@ static void Run()
     Check(host.GetMyID() == 1 && host.GetMySesID() == 1, "host identity wrong");
 
     IPaddress addr;
-    Check(SDLNet_ResolveHost(&addr, "127.0.0.1", port) == 0, "resolve failed");
+    Check(Net::ResolveHost(&addr, "127.0.0.1", port), "resolve failed");
     ZNDEnet client(protocol);
     client.Start("player-2", addr);
 
@@ -133,7 +133,6 @@ static void Run()
     baseClient->Stop();
     baseHost->Stop();
     std::cout << "Polymorphic repeated Stop and real ENet restart verified\n";
-    SDLNet_Quit();
     SDL_Quit();
 }
 

@@ -1,8 +1,8 @@
 // ENet transport loopback: handshake accept/reject, two-channel data,
 // broadcast, and resume-token identity restoration. No SDL required.
 // Both endpoints are serviced cooperatively (ENet has no background thread).
-#include "../src/netlib/enet_transport.h"
-#include "../src/world/net_protocol.h"
+#include "../Data/src/netlib/enet_transport.h"
+#include "../Data/src/world/net_protocol.h"
 #include <chrono>
 #include <iostream>
 #include <stdexcept>

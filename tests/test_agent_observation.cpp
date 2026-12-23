@@ -1,6 +1,6 @@
 // Observation schema 2: the lobby/network JSON written under "net".
 // Explicit checks (no assert), so the test also fails in NDEBUG builds.
-#include "../src/agent/net_observation.h"
+#include "../Data/src/agent/net_observation.h"
 #include <cstdlib>
 #include <iostream>
 #include <string>

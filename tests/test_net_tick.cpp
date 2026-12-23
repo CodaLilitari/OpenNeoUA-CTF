@@ -1,4 +1,4 @@
-#include "../src/world/net_tick.h"
+#include "../Data/src/world/net_tick.h"
 #include "require.h"
 int main() {
     using World::Net::NetTick;

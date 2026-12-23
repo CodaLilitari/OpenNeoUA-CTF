@@ -1,5 +1,5 @@
-#include "../src/game/yw_wire.h"
-#include "../src/world/net_protocol.h"
+#include "../Data/src/game/yw_wire.h"
+#include "../Data/src/world/net_protocol.h"
 #include "require.h"
 #include <cstring>
 int main() {

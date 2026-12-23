@@ -1,4 +1,4 @@
-#include "../src/world/speech.h"
+#include "../Data/src/world/speech.h"
 #include <cstdlib>
 #include <iostream>
 #include <string>
@@ -32,10 +32,10 @@ int main()
                 "pack root table matches the routing rule");
     }
     const struct { int owner; const char *path; const char *message; } expected[] = {
-        {2, "sounds/speech/voicepacks/sulgogars-mp/unit_ready", "Sulgogar must resolve by faction owner"},
-        {4, "sounds/speech/voicepacks/taerkasten-mp/unit_ready", "Taerkasten must resolve by faction owner"},
-        {5, "sounds/speech/voicepacks/black-sect-mp/unit_ready", "Black Sect must resolve by faction owner"},
-        {6, "sounds/speech/voicepacks/ghorkov-mp/unit_ready", "Ghorkov must resolve by faction owner"},
+        {2, "sounds/speech/voicesets/sulgogars-mp/unit_ready", "Sulgogar must resolve by faction owner"},
+        {4, "sounds/speech/voicesets/taerkasten-mp/unit_ready", "Taerkasten must resolve by faction owner"},
+        {5, "sounds/speech/voicesets/black-sect-mp/unit_ready", "Black Sect must resolve by faction owner"},
+        {6, "sounds/speech/voicesets/ghorkov-mp/unit_ready", "Ghorkov must resolve by faction owner"},
     };
     for (const auto &e : expected)
     {
@@ -48,11 +48,11 @@ int main()
             "explicit prototype pack must precede the faction fallback");
     const auto ghorkovCustom = UnitEventPaths("sounds/custom/", ready, 6, true);
     Require(ghorkovCustom.size() == 2 && ghorkovCustom[0] == "sounds/custom/unit_ready" &&
-            ghorkovCustom[1] == "sounds/speech/voicepacks/ghorkov-mp/unit_ready",
+            ghorkovCustom[1] == "sounds/speech/voicesets/ghorkov-mp/unit_ready",
             "explicit prototype pack must precede the Ghorkov fallback too");
-    const auto same = UnitEventPaths("sounds/speech/voicepacks/black-sect-mp/", ready, 5, true);
+    const auto same = UnitEventPaths("sounds/speech/voicesets/black-sect-mp/", ready, 5, true);
     Require(same.size() == 1, "identical packs must not be attempted twice");
-    const auto sameTaer = UnitEventPaths("sounds/speech/voicepacks/taerkasten-mp", ready, 4, true);
+    const auto sameTaer = UnitEventPaths("sounds/speech/voicesets/taerkasten-mp", ready, 4, true);
     Require(sameTaer.size() == 1, "identical Taerkasten packs must not be attempted twice");
     Require(UnitEventPaths("sounds/custom", EventCount, 2, true).empty(),
             "unknown events must not resolve to arbitrary files");

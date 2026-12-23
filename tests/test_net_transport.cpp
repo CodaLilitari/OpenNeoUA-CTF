@@ -1,9 +1,10 @@
 // Real loopback UDP endpoints using the production transport. This does not
 // replace a six-machine game/lobby/rendering test.
-#include <SDL2/SDL.h>
-#include "../src/netlib/zndNet.h"
-#include "../src/world/net_factions.h"
-#include "../src/world/net_protocol.h"
+#include <SDL3/SDL.h>
+#include "../Data/src/netlib/zndNet.h"
+#include "../Data/src/world/net_factions.h"
+#include "../Data/src/world/net_protocol.h"
+#include "udp_port.h"
 #include <array>
 #include <chrono>
 #include <iostream>
@@ -12,18 +13,6 @@
 #include <vector>
 
 using namespace ZNDNet;
-
-class TestHost : public ZNDSingle
-{
-public:
-    using ZNDSingle::ZNDSingle;
-    uint16_t Port()
-    {
-        IPaddress *bound = sock ? SDLNet_UDP_GetPeerAddress(sock, -1) : nullptr;
-        if (!bound) throw std::runtime_error("host UDP bind failed");
-        return SDLNet_Read16(&bound->port);
-    }
-};
 
 template<class Predicate> static bool Until(Predicate done, unsigned milliseconds)
 {
@@ -48,10 +37,11 @@ static void Run()
 {
     constexpr int count = World::NetFactions::MaxPlayers;
     const std::string protocol = World::NetProtocol::ServiceId;
-    TestHost host(protocol);
-    host.Start("host", 0, "six-faction transport test", count);
+    ZNDSingle host(protocol);
+    const uint16_t port = FreeUdpPort();
+    host.Start("host", port, "six-faction transport test", count);
     IPaddress address;
-    Check(SDLNet_ResolveHost(&address, "127.0.0.1", host.Port()) == 0, "loopback resolve failed");
+    Check(Net::ResolveHost(&address, "127.0.0.1", port), "loopback resolve failed");
 
     // Reject a different protocol while there is space, so the capacity gate
     // cannot accidentally make this version test pass.
@@ -195,12 +185,10 @@ static void Run()
 
 int main(int, char **)
 {
-    SDL_SetMainReady();
-    if (SDL_Init(SDL_INIT_TIMER) != 0 || SDLNet_Init() != 0) return 1;
+    if (!SDL_Init(0) || !Net::Init()) return 1;
     int result = 0;
     try { Run(); }
     catch (const std::exception &error) { std::cerr << error.what() << '\n'; result = 1; }
-    SDLNet_Quit();
     SDL_Quit();
     return result;
 }

@@ -1,7 +1,9 @@
 // Production client lifecycle over real loopback UDP. A raw endpoint is used
 // only to hold a handshake unanswered or deliver an explicit refusal.
-#include "../src/netlib/zndNet.h"
-#include "../src/world/net_protocol.h"
+#include <SDL3/SDL.h>
+#include "../Data/src/netlib/zndNet.h"
+#include "../Data/src/world/net_protocol.h"
+#include "udp_port.h"
 #include <array>
 #include <chrono>
 #include <cstring>
@@ -28,15 +30,17 @@ class TestHost : public ZNDSingle
 {
 public:
     using ZNDSingle::ZNDSingle;
-    IPaddress Address()
+    void Open(const std::string &name, const std::string &session)
     {
-        IPaddress *bound = SDLNet_UDP_GetPeerAddress(sock, -1);
-        Check(bound != nullptr, "host has no bound socket");
-        IPaddress result;
-        Check(SDLNet_ResolveHost(&result, "127.0.0.1", SDLNet_Read16(&bound->port)) == 0,
-              "resolve failed");
-        return result;
+        const uint16_t port = FreeUdpPort();
+        Start(name, port, session, 6);
+        Check(sock != nullptr, "host has no bound socket");
+        Check(Net::ResolveHost(&address, "127.0.0.1", port), "resolve failed");
     }
+    IPaddress Address() const { return address; }
+
+private:
+    IPaddress address;
 };
 
 class TestClient : public ZNDClient
@@ -131,7 +135,7 @@ static void Orderly()
     for (int cycle = 0; cycle < 3; ++cycle)
     {
         TestHost host(World::NetProtocol::ServiceId);
-        host.Start("host", 0, "lifecycle", 6);
+        host.Open("host", "lifecycle");
         ConnectAndExchange(client, host, "returning");
         const auto token = client.Token();
         bool any = false;
@@ -149,37 +153,37 @@ static void Orderly()
 static void NaturalFailure(bool refuse)
 {
     TestClient client(World::NetProtocol::ServiceId);
-    UDPsocket socket = SDLNet_UDP_Open(0);
+    const uint16_t port = FreeUdpPort();
+    UDPsocket socket = Net::UdpOpen(port);
     Check(socket != nullptr, "failure endpoint could not bind");
-    IPaddress *bound = SDLNet_UDP_GetPeerAddress(socket, -1);
     IPaddress address;
-    Check(bound && SDLNet_ResolveHost(&address, "127.0.0.1", SDLNet_Read16(&bound->port)) == 0,
-          "failure endpoint resolve failed");
+    Check(Net::ResolveHost(&address, "127.0.0.1", port), "failure endpoint resolve failed");
     client.Start("returning", address);
     if (refuse)
     {
         std::array<uint8_t, 512> bytes = {};
         UDPpacket packet = {};
         packet.data = bytes.data(); packet.maxlen = bytes.size(); packet.channel = -1;
-        Check(Until([&] { return SDLNet_UDP_Recv(socket, &packet) != 0; }, 5000),
+        UDPpacket *packets[] = {&packet, nullptr};
+        Check(Until([&] { return Net::UdpRecv(socket, packets) > 0; }, 5000),
               "client did not send a handshake");
         Check(packet.len > 1 && bytes[0] == PKT_FLAG_SYSTEM && bytes[1] == SYS_MSG_HANDSHAKE,
               "expected a real client handshake");
         bytes[0] = PKT_FLAG_SYSTEM; bytes[1] = SYS_MSG_CONNERR; bytes[2] = ERR_CONN_VERSION;
         packet.len = 3;
-        Check(SDLNet_UDP_Send(socket, -1, &packet) == 1, "refusal send failed");
+        Check(Net::UdpSend(socket, &packet), "refusal send failed");
     }
     // Deliberately leave the natural failure event unconsumed. Start must join
     // the ended update worker and discard its event before launching a new run.
     Check(Until([&] { return client.HasEvent(EVENT_CONNERR); }, 13000),
           "natural connection failure did not occur");
     TestHost host(World::NetProtocol::ServiceId);
-    host.Start("host", 0, "after-failure", 6);
+    host.Open("host", "after-failure");
     ConnectAndExchange(client, host, "returning");
     client.Stop();
     client.CheckStopped();
     host.Stop();
-    SDLNet_UDP_Close(socket);
+    Net::UdpClose(socket);
     std::cout << (refuse ? "Refusal" : "Timeout") << " restarted without explicit Stop and exchanged data\n";
 }
 
@@ -187,13 +191,13 @@ static void RemoteDisconnect()
 {
     TestClient client(World::NetProtocol::ServiceId);
     TestHost oldHost(World::NetProtocol::ServiceId);
-    oldHost.Start("old-host", 0, "old-session", 6);
+    oldHost.Open("old-host", "old-session");
     ConnectAndExchange(client, oldHost, "returning");
     oldHost.CloseSession(0);
     Check(Until([&] { return client.HasEvent(EVENT_DISCONNECT); }, 5000),
           "production host did not disconnect client");
     TestHost host(World::NetProtocol::ServiceId);
-    host.Start("new-host", 0, "new-session", 6);
+    host.Open("new-host", "new-session");
     ConnectAndExchange(client, host, "returning");
     client.Stop();
     client.CheckStopped();
@@ -206,7 +210,7 @@ static void OldBacklog()
 {
     TestClient client(World::NetProtocol::ServiceId);
     TestHost host(World::NetProtocol::ServiceId);
-    host.Start("host", 0, "after-backlog", 6);
+    host.Open("host", "after-backlog");
     client.Stop();
     client.QueueOldDisconnects(host.Address());
     client.Stop();
@@ -224,8 +228,7 @@ static void OldBacklog()
 
 int main(int argc, char **argv)
 {
-    SDL_SetMainReady();
-    if (SDL_Init(SDL_INIT_TIMER) || SDLNet_Init()) return 1;
+    if (!SDL_Init(0) || !Net::Init()) return 1;
     int result = 0;
     try
     {
@@ -239,6 +242,6 @@ int main(int argc, char **argv)
         else Check(false, "unknown test mode");
     }
     catch (const std::exception &error) { std::cerr << error.what() << '\n'; result = 1; }
-    SDLNet_Quit(); SDL_Quit();
+    SDL_Quit();
     return result;
 }

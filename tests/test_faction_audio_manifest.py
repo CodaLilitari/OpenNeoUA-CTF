@@ -13,7 +13,7 @@ import wave
 sys.dont_write_bytecode = True
 
 ROOT = Path(__file__).resolve().parents[1]
-PACKS = ROOT / "Sounds" / "Speech" / "Voicepacks"
+PACKS = ROOT / "Data" / "Sounds" / "Speech" / "Voicesets"
 MANIFEST = json.loads((ROOT / "docs" / "faction-audio-manifest.json").read_text(encoding="utf-8"))
 EVENTS = ["unit_ready", "unit_idle", "order_ack_friendly", "order_ack_enemy", "unit_control_entered",
           "enemy_sector_entered", "unit_recovered", "enemy_unit_spotted", "enemy_host_found",
@@ -60,15 +60,15 @@ class FactionAudioManifest(unittest.TestCase):
     def test_pack_filenames_use_the_engine_event_keys(self):
         # The engine finds pack files by these keys; a renamed key would silently
         # send every pack back to the vanilla voice for that event.
-        source = (ROOT / "src" / "world" / "speech.cpp").read_text(encoding="utf-8")
+        source = (ROOT / "Data" / "src" / "world" / "speech.cpp").read_text(encoding="utf-8")
         table = source[source.index("Events[EventCount]"):]
         table = table[:table.index("};")]
         keys = [k for _, k in re.findall(r'\{(\d+), "([a-z_]+)"\}', table)]
         self.assertEqual(keys, EVENTS)
 
     def test_routing_table_names_every_pack(self):
-        source = (ROOT / "src" / "world" / "speech.cpp").read_text(encoding="utf-8")
-        routes = dict(re.findall(r'case (\d+): return "sounds/speech/voicepacks/([a-z-]+)";', source))
+        source = (ROOT / "Data" / "src" / "world" / "speech.cpp").read_text(encoding="utf-8")
+        routes = dict(re.findall(r'case (\d+): return "sounds/speech/voicesets/([a-z-]+)";', source))
         self.assertEqual(routes, {"2": "sulgogars-mp", "4": "taerkasten-mp", "5": "black-sect-mp", "6": "ghorkov-mp"})
         packs = {c["faction"] for c in MANIFEST["cues"]}
         self.assertEqual(set(routes.values()), packs)

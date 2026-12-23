@@ -3,11 +3,11 @@
 // client's broadcast must reach every other client, and a client's directed
 // send must reach only its addressee, with the original sender identity.
 // Also checks that a duplicate callsign is rejected instead of deadlocking
-// the name-addressed lobby. Requires SDL2/SDL2_net like test_enet_znd.
-#include "../src/netlib/enet_znd.h"
-#include "../src/netlib/connfail.h"
-#include "../src/world/net_protocol.h"
-#include <SDL.h>
+// the name-addressed lobby. Requires SDL3 like test_enet_znd.
+#include <SDL3/SDL.h>
+#include "../Data/src/netlib/enet_znd.h"
+#include "../Data/src/netlib/connfail.h"
+#include "../Data/src/world/net_protocol.h"
 #include <chrono>
 #include <cstring>
 #include <iostream>
@@ -88,8 +88,8 @@ static void Join(ZNDEnet &client, const IPaddress &addr, const char *name)
 
 static void Run()
 {
-    Check(SDL_Init(0) == 0, "SDL_Init failed");
-    Check(SDLNet_Init() == 0, "SDLNet_Init failed");
+    Check(SDL_Init(0), "SDL_Init failed");
+    Check(Net::Init(), "the socket layer did not start");
     const std::string protocol = World::NetProtocol::ServiceId;
 
     ZNDEnet host(protocol);
@@ -97,7 +97,7 @@ static void Run()
     const std::uint16_t port = host.BoundPort();
     Check(port != 0, "host bound port unknown");
     IPaddress addr;
-    Check(SDLNet_ResolveHost(&addr, "127.0.0.1", port) == 0, "resolve failed");
+    Check(Net::ResolveHost(&addr, "127.0.0.1", port), "resolve failed");
 
     ZNDEnet a(protocol), b(protocol);
     Join(a, addr, "alpha");
@@ -171,7 +171,6 @@ static void Run()
     a.Stop();
     b.Stop();
     host.Stop();
-    SDLNet_Quit();
     SDL_Quit();
 }
 

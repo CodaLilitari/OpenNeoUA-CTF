@@ -1,6 +1,6 @@
 // windp::Connect failure reasons (src/netlib/connfail.h). Explicit checks,
 // so the test also fails in NDEBUG builds.
-#include "../src/netlib/connfail.h"
+#include "../Data/src/netlib/connfail.h"
 #include <cstdlib>
 #include <cstring>
 #include <iostream>

@@ -1,5 +1,5 @@
 // Lobby row access by transport index (src/world/net_lobby.h).
-#include "../src/world/net_lobby.h"
+#include "../Data/src/world/net_lobby.h"
 #include "require.h"
 #include <array>
 #include <cstdint>
