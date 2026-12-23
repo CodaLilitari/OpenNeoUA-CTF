@@ -100,7 +100,7 @@ inline int FactionWidget(int owner)
     case 6: return 1207;
     case 3: return 1208;
     case 4: return 1209;
-    case 5: return 1220;
+    case 5: return 1235;
     case 2: return 1230;
     default: return 0;
     }

@@ -985,6 +985,18 @@ World::NetFactions::RosterCheck UserData::CheckNetLobbyRoster() const
         p_YW->_globalMapRegions.MapRegions[netLevelID].FractionsBits, entries.data(), players.size());
 }
 
+// The lobby has four rows for players, as in the original game, and two more on maps that
+// have the Black Sect or the Sulgogars, or when that many players are there.
+bool UserData::NetLobbyNeedsSixRows() const
+{
+    if (p_YW->_netDriver && p_YW->_netDriver->GetPlayerCount() > 4)
+        return true;
+
+    const auto &maps = p_YW->_globalMapRegions.MapRegions;
+    return netLevelID > 0 && static_cast<size_t>(netLevelID) < maps.size() &&
+           (maps[netLevelID].FractionsBits & (World::OWNER_BLACK_BIT | World::OWNER_SULG_BIT));
+}
+
 void UserData::sub_46DC1C()
 {
     // Widget enablement was computed on an earlier frame. Re-read the roster

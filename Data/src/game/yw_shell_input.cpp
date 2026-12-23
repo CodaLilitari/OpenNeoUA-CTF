@@ -1754,8 +1754,16 @@ void UserData::GameShellUiHandleInput()
         break;
     case NETSCREEN_INSESSION:
         nInputMode = 1;
-        network_listvw.maxShownEntries = 3;
-        netListY = 10 * (p_YW->_fontH + vertMenuSpace);
+        if ( NetLobbyNeedsSixRows() )
+        {
+            network_listvw.maxShownEntries = 3;
+            netListY = 10 * (p_YW->_fontH + vertMenuSpace);
+        }
+        else
+        {
+            network_listvw.maxShownEntries = 6;
+            netListY = p_YW->_fontH * 9.5 + 2 * vertMenuSpace;
+        }
         break;
     default:
         break;
@@ -2355,7 +2363,11 @@ void UserData::GameShellUiHandleInput()
 
     v410.butID = 1220;
     network_button->Disable(&v410);
+
     v410.butID = 1230;
+    network_button->Disable(&v410);
+
+    v410.butID = 1235;
     network_button->Disable(&v410);
 
     v410.butID = 1206;
@@ -2592,6 +2604,9 @@ void UserData::GameShellUiHandleInput()
             }
         }
 
+        v410.butID = 1220;
+        network_button->Enable(&v410);
+
         if ( netLevelID > 0 && netLevelID < 256 )
         {
 
@@ -2602,17 +2617,27 @@ void UserData::GameShellUiHandleInput()
             }
             else
             {
-                v410.butID = 1220;
-                if ( p_YW->_globalMapRegions.MapRegions[netLevelID].IsFraction(World::OWNER_BLACK) )
-                    network_button->Enable(&v410);
-                else
-                    network_button->Disable(&v410);
+                const bool blackSect = p_YW->_globalMapRegions.MapRegions[ netLevelID ].IsFraction(World::OWNER_BLACK);
+                const bool sulgogars = p_YW->_globalMapRegions.MapRegions[ netLevelID ].IsFraction(World::OWNER_SULG);
 
-                v410.butID = 1230;
-                if ( p_YW->_globalMapRegions.MapRegions[netLevelID].IsFraction(World::OWNER_SULG) )
-                    network_button->Enable(&v410);
-                else
+                // The buttons of the two take the place of the line "Choose your faction".
+                if ( blackSect || sulgogars )
+                {
+                    v410.butID = 1220;
                     network_button->Disable(&v410);
+                }
+
+                if ( blackSect )
+                {
+                    v410.butID = 1235;
+                    network_button->Enable(&v410);
+                }
+
+                if ( sulgogars )
+                {
+                    v410.butID = 1230;
+                    network_button->Enable(&v410);
+                }
 
                 v410.butID = 1206;
                 if ( p_YW->_globalMapRegions.MapRegions[ netLevelID ].IsFraction(World::OWNER_RESIST) )
@@ -2656,7 +2681,7 @@ void UserData::GameShellUiHandleInput()
                 v408.butID = 1209;
                 break;
             case World::OWNER_BLACK_BIT:
-                v408.butID = 1220;
+                v408.butID = 1235;
                 break;
             case World::OWNER_SULG_BIT:
                 v408.butID = 1230;
@@ -2757,10 +2782,13 @@ void UserData::GameShellUiHandleInput()
 
         v410.butID = 1217;
         network_button->Enable(&v410);
-        for (int id : {1231, 1232, 1233, 1234})
+        if ( NetLobbyNeedsSixRows() )
         {
-            v410.butID = id;
-            network_button->Enable(&v410);
+            for (int id : {1231, 1232, 1233, 1234})
+            {
+                v410.butID = id;
+                network_button->Enable(&v410);
+            }
         }
 
         for (size_t i = 0; i < World::CVMaxNetPlayers; i++)

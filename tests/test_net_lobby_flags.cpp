@@ -65,7 +65,7 @@ static void TestValidation()
     // The buttons as yw_shell_ui_screens.cpp builds them.
     Require(FactionCode(1) == 1204 && FactionWidget(1) == 1206, "Resistance button changed");
     Require(FactionCode(6) == 1205 && FactionWidget(6) == 1207, "Ghorkov button changed");
-    Require(FactionCode(5) == 1260 && FactionWidget(5) == 1220, "Black Sect button changed");
+    Require(FactionCode(5) == 1260 && FactionWidget(5) == 1235, "Black Sect button changed");
     Require(FactionCode(2) == 1261 && FactionWidget(2) == 1230, "Sulgogar button changed");
 
     int level = 0;

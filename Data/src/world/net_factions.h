@@ -99,7 +99,7 @@ static constexpr int HostVehicle(int owner, int authoredVehicle)
     case 3: return 58;
     case 4: return 60;
     case 5:
-    case 2: return authoredVehicle; // never guess a proprietary/mod prototype ID
+    case 2: return authoredVehicle; // the original game has none for them, so the map says which
     default: return 0;
     }
 }

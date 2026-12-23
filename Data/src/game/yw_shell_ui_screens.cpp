@@ -879,17 +879,17 @@ bool NC_STACK_ypaworld::CreateNetworkControls()
 
             TileMap *v198 = GFX::Engine.GetTileset(8);
 
-            btn_64arg.tileset_down = 19;
-            btn_64arg.tileset_up = 18;
-            btn_64arg.field_3A = 30;
-            btn_64arg.button_type = NC_STACK_button::TYPE_RADIOBTN;
+            btn_64arg.tileset_down = 16;
+            btn_64arg.tileset_up = 16;
+            btn_64arg.field_3A = 16;
+            btn_64arg.button_type = NC_STACK_button::TYPE_CAPTION;
             btn_64arg.ypos = (15 * (vertMenuSpace + _fontH));
             btn_64arg.xpos = 0;
-            btn_64arg.width = dword_5A50B6 * 0.2 - 2 * buttonsSpace;
-            btn_64arg.caption = "Black Sect";
-            btn_64arg.caption2 = "Black Sect";
-            btn_64arg.downCode = 1260;
-            btn_64arg.flags = NC_STACK_button::FLAG_TEXT | NC_STACK_button::FLAG_BORDER | NC_STACK_button::FLAG_CENTER;
+            btn_64arg.width = dword_5A50B6 * 0.4 - 2 * buttonsSpace;
+            btn_64arg.caption = Locale::Text::Netdlg(Locale::NETDLG_SELRACE);
+            btn_64arg.caption2.clear();
+            btn_64arg.downCode = 0;
+            btn_64arg.flags = NC_STACK_button::FLAG_TEXT | NC_STACK_button::FLAG_RALIGN;
             btn_64arg.button_id = 1220;
             btn_64arg.txt_r = _iniColors[60].r;
             btn_64arg.txt_g = _iniColors[60].g;
@@ -897,20 +897,33 @@ bool NC_STACK_ypaworld::CreateNetworkControls()
 
             if ( _GameShell->network_button->Add(&btn_64arg) )
             {
-                auto sulgButton = btn_64arg;
-                sulgButton.xpos = dword_5A50B6 * 0.2;
-                sulgButton.caption = "Sulgogars";
-                sulgButton.caption2 = "Sulgogars";
-                sulgButton.button_id = 1230;
-                sulgButton.downCode = 1261;
-                if (!_GameShell->network_button->Add(&sulgButton))
+                // The Black Sect and the Sulgogars have no symbol in the font of the
+                // original game, so these two buttons have their names.
+                auto named = btn_64arg;
+                named.tileset_down = 19;
+                named.tileset_up = 18;
+                named.field_3A = 30;
+                named.button_type = NC_STACK_button::TYPE_RADIOBTN;
+                named.flags = NC_STACK_button::FLAG_TEXT | NC_STACK_button::FLAG_BORDER | NC_STACK_button::FLAG_CENTER;
+                named.width = dword_5A50B6 * 0.2 - 2 * buttonsSpace;
+                named.caption = named.caption2 = "Black Sect";
+                named.downCode = 1260;
+                named.button_id = 1235;
+                if (!_GameShell->network_button->Add(&named))
+                    return false;
+
+                named.xpos = dword_5A50B6 * 0.2;
+                named.caption = named.caption2 = "Sulgogars";
+                named.downCode = 1261;
+                named.button_id = 1230;
+                if (!_GameShell->network_button->Add(&named))
                     return false;
 
                 btn_64arg.tileset_down = 8;
                 btn_64arg.tileset_up = 8;
                 btn_64arg.field_3A = 30;
                 btn_64arg.button_type = 4;
-                btn_64arg.xpos = dword_5A50B6 * 0.4;
+                btn_64arg.xpos += btn_64arg.width + 2 * buttonsSpace;
                 btn_64arg.width = v198->map[65].w;
                 btn_64arg.caption = "A";
                 btn_64arg.caption2 = "B";

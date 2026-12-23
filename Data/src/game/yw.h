@@ -1149,6 +1149,7 @@ public:
     void yw_FractionInit();
     void yw_netcleanup();
     World::NetFactions::RosterCheck CheckNetLobbyRoster() const;
+    bool NetLobbyNeedsSixRows() const;
     void sub_46DC1C();
     void sub_46D960();
     void ShowOptionsMenu();
