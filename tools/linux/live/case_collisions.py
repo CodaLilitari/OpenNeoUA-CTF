@@ -1,9 +1,8 @@
-"""Report case-insensitive path collisions between retail data and the repo Data overlay (read-only)."""
+"""Report case-insensitive path collisions between retail data and the repo's Data folder (read-only)."""
 import os, sys
 from collections import defaultdict
 retail, repo = sys.argv[1], sys.argv[2]
-ROOT_DIRS = ('Env','Filters','Fonts','Interface','Levels','Locale','Models','Res','Scripts','Sounds','Wireless','svg')
-ROOT_FILES = ('OpenNeoUA.ini','OpenNeoUA_Parameter_Guide.ini','License.txt')
+NOT_GAME_DATA = ('src', 'build')
 entries = defaultdict(list)
 def add(src_root, rel_dst_prefix, origin):
     for cur, dirs, files in os.walk(src_root):
@@ -16,10 +15,13 @@ add(os.path.join(retail, 'DATA'), 'Data', 'retail')
 for d in ('LEVELS','LOCALE','ENV','HELP'):
     add(os.path.join(retail, d), os.path.join('Data', d), 'retail')
 entries['data/nucleus.ini'].append(('retail', 'Data/NUCLEUS.INI'))
-for d in ROOT_DIRS:
-    add(os.path.join(repo, d), os.path.join('Data', d), 'repo')
-for f in ROOT_FILES:
-    entries[os.path.join('data', f).lower()].append(('repo', os.path.join('Data', f)))
+for name in sorted(os.listdir(os.path.join(repo, 'Data'))):
+    if name.lower() in NOT_GAME_DATA:
+        continue
+    if os.path.isdir(os.path.join(repo, 'Data', name)):
+        add(os.path.join(repo, 'Data', name), os.path.join('Data', name), 'repo')
+    else:
+        entries[os.path.join('data', name).lower()].append(('repo', os.path.join('Data', name)))
 coll = {k: v for k, v in entries.items() if len(v) > 1}
 dirs = defaultdict(set)
 for k, v in entries.items():

@@ -125,8 +125,10 @@ class Launcher(unittest.TestCase):
             (rt / 'Data/Env').mkdir(parents=True)
             (bin_dir / 'Xvfb').write_text('#!/usr/bin/env bash\nexec sleep 120\n')
             (bin_dir / 'Xvfb').chmod(0o755)
-            (rt / 'OpenNeoUA').write_text('#!/usr/bin/env bash\necho "${OPENNEOUA_TRANSPORT:-unset}" >>seen.txt\n')
-            (rt / 'OpenNeoUA').chmod(0o755)
+            engine = rt / 'bin/OpenNeoUA_Engine'
+            engine.parent.mkdir()
+            engine.write_text('#!/usr/bin/env bash\necho "${OPENNEOUA_TRANSPORT:-unset}" >>seen.txt\n')
+            engine.chmod(0o755)
             env = dict(os.environ, PATH=f'{bin_dir}{os.pathsep}{os.environ["PATH"]}', NICE='0')
             env.pop('OPENNEOUA_TRANSPORT', None)
             seen = rt / 'seen.txt'
@@ -220,14 +222,16 @@ class RuntimeAssembly(unittest.TestCase):
             self.retail / 'DATA/SET46/x.ilb': 'tiles',
             self.retail / 'LEVELS/MULTI/l132132.ldf': 'level',
             self.retail / 'NUCLEUS.INI': 'gfx.movie_player = yes\nmenu.windowed = off\n',
-            self.repo / 'Scripts/net_bot.scr': 'repo script',
-            self.repo / 'Levels/Multi/keep.txt': 'repo level dir',
-            self.repo / 'OpenNeoUA.ini': 'game.new.debug = yes\n',
+            self.repo / 'Data/Scripts/net_bot.scr': 'repo script',
+            self.repo / 'Data/Levels/Multi/keep.txt': 'repo level dir',
+            self.repo / 'Data/OpenNeoUA.ini': 'game.new.debug = yes\n',
+            self.repo / 'Data/src/main.cpp': 'engine source',
+            self.repo / 'README.md': 'not game data',
         }
         for path, text in files.items():
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(text)
-        self.binary = root / 'OpenNeoUA'
+        self.binary = root / 'OpenNeoUA_Engine'
         self.binary.write_bytes(b'\x7fELF fake')
 
     def tearDown(self):
@@ -259,7 +263,10 @@ class RuntimeAssembly(unittest.TestCase):
         self.assertIn('game.new.debug = no', (data / 'OpenNeoUA.ini').read_text())
         self.assertFalse(any(p.is_symlink() for p in self.out.rglob('*')))
         self.assertTrue(os.access(self.out / 'run-openneoua.sh', os.X_OK))
-        self.assertTrue(os.access(self.out / 'OpenNeoUA', os.X_OK))
+        self.assertTrue(os.access(self.out / 'bin/OpenNeoUA_Engine', os.X_OK))
+        # Neither the engine source nor the rest of the checkout is game data.
+        self.assertNotIn('src', names)
+        self.assertFalse(any(p.name == 'README.md' for p in self.out.rglob('*')))
         # Incomplete retail data is reported, not hidden.
         self.assertIn('WARNING', result.stdout)
 

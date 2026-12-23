@@ -10,7 +10,7 @@ for rt in "$@"; do
     n=$(basename -- "$rt"); mkdir -p -- "$out/$n"
     cp -a -- "$rt/Data/Env/." "$out/$n/Env/" 2>/dev/null || true
     cp -a -- "$rt/Data/NUCLEUS.INI" "$rt/Data/OpenNeoUA.ini" "$out/$n/" 2>/dev/null || true
-    sha256sum "$rt/OpenNeoUA" "$rt"/Data/Levels/MULTI/l*.ldf > "$out/$n/hashes.txt" 2>/dev/null || true
+    sha256sum "$rt/bin/OpenNeoUA_Engine" "$rt"/Data/Levels/MULTI/l*.ldf > "$out/$n/hashes.txt" 2>/dev/null || true
 done
 cp -a -- "$lab/logs" "$lab/pids" "$out/" 2>/dev/null || true
 for a in "$lab"/agent/*; do

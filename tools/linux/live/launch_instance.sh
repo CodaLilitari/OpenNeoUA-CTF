@@ -14,6 +14,7 @@
 #                  A relaunch into a kept match (this instance's Xvfb still runs) without
 #                  it reuses the transport the instance last started with (pids/NAME.transport).
 #                  NICE (default 5), LP_NUM_THREADS (default 1), XVFB_SCREEN (default 1024x768x24)
+#                  VK_DRIVER_FILES (default: Mesa's software driver, if it is installed)
 set -euo pipefail
 name=$1 disp=$2 rt=$(realpath -- "$3") lab=$(realpath -m -- "$4"); shift 4
 agent="$lab/agent/$name"; logs="$lab/logs"; pids="$lab/pids"
@@ -48,10 +49,13 @@ fi
 printf '%s\n' "$*" >>"$logs/$name.args"
 # A previous engine's receipts are stale: waiters must see this engine's own session.json.
 rm -f -- "$agent/session.json" "$agent/response.json" "$agent/frame.ppm"
+if [ -z "${VK_DRIVER_FILES:-}" ]; then
+    for icd in /usr/share/vulkan/icd.d/lvp_icd*.json; do [ -f "$icd" ] && export VK_DRIVER_FILES="$icd"; done
+fi
 cd -- "$rt"
-env DISPLAY=":$disp" SDL_VIDEODRIVER=x11 LIBGL_ALWAYS_SOFTWARE=1 GALLIUM_DRIVER=llvmpipe \
-    LP_NUM_THREADS="${LP_NUM_THREADS:-1}" ALSOFT_DRIVERS=null SDL_AUDIODRIVER=dummy \
+env DISPLAY=":$disp" SDL_VIDEO_DRIVER=x11 \
+    LP_NUM_THREADS="${LP_NUM_THREADS:-1}" ALSOFT_DRIVERS=null SDL_AUDIO_DRIVER=dummy \
     OPENNEOUA_AGENT_DIR="$agent" ${OPENNEOUA_TRANSPORT:+OPENNEOUA_TRANSPORT=$OPENNEOUA_TRANSPORT} \
-    nice -n "${NICE:-5}" ./OpenNeoUA "$@" </dev/null >>"$logs/$name.stdout.log" 2>>"$logs/$name.stderr.log" &
+    nice -n "${NICE:-5}" ./bin/OpenNeoUA_Engine "$@" </dev/null >>"$logs/$name.stdout.log" 2>>"$logs/$name.stderr.log" &
 echo $! >"$pids/$name.pid"
 echo "started $name pid=$(cat "$pids/$name.pid") display=:$disp agent=$agent"

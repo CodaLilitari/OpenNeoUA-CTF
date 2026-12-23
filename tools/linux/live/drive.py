@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Multi-instance OpenNeoUA matches on one Linux box (Xvfb, llvmpipe, agent bridge).
+"""Multi-instance OpenNeoUA matches on one Linux box (Xvfb, software Vulkan, agent bridge).
 
 One command for a match, here host + client + -bot client on level 100 (four stations:
 Resistance, Mykonian, Taerkasten, Ghorkov; level 132 has two, Resistance and Taerkasten):
 
-    python3 -B tools/linux/live/drive.py match --retail RETAIL --binary BUILD/engine/OpenNeoUA \\
+    python3 -B tools/linux/live/drive.py match --retail RETAIL --binary BUILD/OpenNeoUA_Engine \\
         --lab LAB --level 100 --host HOST1:resistance --client C1:taerkasten --bot BOT1:mykonian:veteran
 
 `match` assembles one runtime per instance (assemble_runtime.py, then real copies),
@@ -316,7 +316,7 @@ def prepare(args, lab, specs):
             shutil.copytree(base, rt, symlinks=False)
         for added in add_level_files(maps, rt):
             print(f'added {added.relative_to(lab)}', flush=True)
-        shutil.copy2(binary, rt / 'OpenNeoUA')   # always the binary under test
+        shutil.copy2(binary, rt / 'bin/OpenNeoUA_Engine')   # always the binary under test
         runtimes[spec.name] = rt
     return runtimes
 

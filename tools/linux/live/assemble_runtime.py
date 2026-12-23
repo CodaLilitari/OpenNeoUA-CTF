@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
-"""Assemble one OpenNeoUA Linux runtime directory from retail data + the repo Data overlay.
+"""Assemble one OpenNeoUA Linux runtime directory from retail data + the repo's Data folder.
 
-Layout produced (matches tools/linux/package.py and the README "Data-first" rule):
-  OUT/OpenNeoUA            copied engine binary
-  OUT/run-openneoua.sh     launcher (cd to its own dir, exec ./OpenNeoUA "$@")
+Layout produced (the folder layout of the README):
+  OUT/bin/OpenNeoUA_Engine copied engine binary
+  OUT/run-openneoua.sh     starts the engine from OUT, as the launcher does
   OUT/Data/...             retail DATA contents + retail LEVELS/LOCALE/ENV/HELP/SAVE/MUSIC
-                           + NUCLEUS.INI, then the repo overlay on top (overlay wins)
+                           + NUCLEUS.INI, then the repo's Data on top (without src; it wins)
 
 Linux specifics handled here:
-  * The engine VFS (src/system/fsmgr.cpp _scanDir) only indexes DT_REG/DT_DIR entries,
+  * The engine VFS (Data/src/system/fsmgr.cpp _scanDir) only indexes DT_REG/DT_DIR entries,
     so symlinks are invisible: everything is copied as real files.
   * The VFS matches names case-insensitively but returns the FIRST match, so retail
     SCRIPTS/SOUNDS/LEVELS/LOCALE/ENV and repo Scripts/Sounds/Levels/Locale/Env must be
@@ -30,11 +30,16 @@ from pathlib import Path
 import shutil
 import sys
 
-REPO_DIRS = ('Env', 'Filters', 'Fonts', 'Interface', 'Levels', 'Locale', 'Models', 'Res',
-             'Scripts', 'Sounds', 'Wireless', 'svg')
-REPO_FILES = ('OpenNeoUA.ini', 'OpenNeoUA_Parameter_Guide.ini', 'License.txt')
+NOT_GAME_DATA = ('src', 'build')         # parts of the repo's Data the game does not read
 RETAIL_SUPPORT = ('LEVELS', 'LOCALE', 'ENV', 'HELP', 'SAVE', 'MUSIC')
-LAUNCHER = '#!/usr/bin/env bash\nset -euo pipefail\ncd -- "$(dirname -- "${BASH_SOURCE[0]}")"\nexec ./OpenNeoUA "$@"\n'
+LAUNCHER = '#!/usr/bin/env bash\nset -euo pipefail\ncd -- "$(dirname -- "${BASH_SOURCE[0]}")"\nexec ./bin/OpenNeoUA_Engine "$@"\n'
+
+
+def repo_overlay(data):
+    """(file, path under Data) for everything of the repo's Data folder the game reads."""
+    for p, rel in walk_files(data):
+        if rel.split('/', 1)[0].lower() not in NOT_GAME_DATA:
+            yield p, rel
 
 
 class Tree:
@@ -100,15 +105,15 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--retail', required=True, type=Path, help='retail package root (has DATA/, LEVELS/, NUCLEUS.INI)')
     ap.add_argument('--repo', type=Path, default=Path(__file__).resolve().parents[3],
-                    help='clean OpenNeoUA checkout (overlay source); default: this checkout')
+                    help='clean OpenNeoUA checkout; default: this one')
     ap.add_argument('--binary', required=True, type=Path, help='built engine binary')
     ap.add_argument('--out', required=True, type=Path)
     ap.add_argument('--extra-levels', type=Path, help='generated map package (has Levels/Multi/*.ldf)')
     ap.add_argument('--movie-player', default='no')
     ap.add_argument('--new-debug', default='no')
-    ap.add_argument('--menu-windowed', default='on', help='windowed 640x480 shell keeps agent click coordinates 1:1')
+    ap.add_argument('--menu-windowed', default='on', help='windowed shell')
     ap.add_argument('--crash-diagnostics', default='yes', help='Data/Env/Diagnostics/<session>/ hang+crash reports')
-    ap.add_argument('--low-cpu', action='store_true', help='disable CPU-heavy post effects for llvmpipe')
+    ap.add_argument('--low-cpu', action='store_true', help='disable the costly effects for a software Vulkan driver, at most 30 frames a second')
     ap.add_argument('--keep-movies', action='store_true', help='also copy retail DATA/MOV (see the note above)')
     a = ap.parse_args()
     out = a.out.resolve()
@@ -117,10 +122,11 @@ def main():
     data = out / 'Data'
     data.mkdir(parents=True)
     tree = Tree(data)
-    for d in REPO_DIRS:                       # register repo casing first
-        if (a.repo / d).is_dir():
-            for cur, dirs, _ in os.walk(a.repo / d):
-                tree.register_dir(Path(cur).relative_to(a.repo).as_posix())
+    overlay = list(repo_overlay(a.repo / 'Data'))
+    if not overlay:
+        sys.exit('no Data folder in the checkout: ' + str(a.repo))
+    for _, rel in overlay:                    # register repo casing first
+        tree.register_dir(os.path.dirname(rel))
     retail_data = next((a.retail / n for n in ('DATA', 'Data', 'data') if (a.retail / n).is_dir()), None)
     if retail_data is None:
         sys.exit('retail DATA directory not found')
@@ -138,20 +144,17 @@ def main():
     nucleus = next((a.retail / n for n in os.listdir(a.retail) if n.lower() == 'nucleus.ini'), None)
     if nucleus is not None:
         tree.put(nucleus, 'NUCLEUS.INI')
-    for d in REPO_DIRS:
-        if (a.repo / d).is_dir():
-            for p, rel in walk_files(a.repo / d):
-                tree.put(p, d + '/' + rel)
-    for f in REPO_FILES:
-        if (a.repo / f).is_file():
-            tree.put(a.repo / f, f)
+    for p, rel in overlay:
+        tree.put(p, rel)
     if a.extra_levels:
         for p, rel in walk_files(a.extra_levels / 'Levels'):
             tree.put(p, 'Levels/' + rel)
     tree.register_dir('Save')                 # profiles go to Data/Save when it exists
     (data / tree.dirs['save']).mkdir(parents=True, exist_ok=True)
-    shutil.copyfile(a.binary, out / 'OpenNeoUA')
-    os.chmod(out / 'OpenNeoUA', 0o755)
+    engine = out / 'bin/OpenNeoUA_Engine'
+    engine.parent.mkdir()
+    shutil.copyfile(a.binary, engine)
+    os.chmod(engine, 0o755)
     (out / 'run-openneoua.sh').write_text(LAUNCHER)
     os.chmod(out / 'run-openneoua.sh', 0o755)
     nuc = data / tree.files.get('nucleus.ini', 'NUCLEUS.INI')
@@ -164,7 +167,9 @@ def main():
         for k, v in (('gfx.horizon_fog_enable', 'no'), ('gfx.horizon_dark_enable', 'no'),
                      ('gfx.atmosphere_strength', '0'), ('gfx.palette_filter_strength', '0'),
                      ('gfx.vhs_filter_strength', '0'), ('gfx.particles.limit', '1000'),
-                     ('gfx.ground_decal_limit', '32'), ('gfx.ground_decal_smoke_limit', '32')):
+                     ('gfx.ground_decal_limit', '32'), ('gfx.ground_decal_effect_limit', '32'),
+                     ('gfx.dynamic_lights', 'no'), ('gfx.shadow_distance', '0'), ('gfx.bloom', '0.00'),
+                     ('gfx.mipmaps', 'no'), ('gfx.vsync', '0'), ('gfx.maxfps', '30')):
             set_ini(ini, k, v)
     missing = [n for n in ('set46', 'mc2res', 'set1', 'fonts') if n not in tree.dirs]
     if not any(f.startswith('locale/') and f.endswith('.dll') for f in tree.files):
