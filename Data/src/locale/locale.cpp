@@ -517,6 +517,13 @@ std::string Text::OpenUA(uint32_t id)
         case OUA_ABILITY_CAST_HERE: fallback = "Cast the special ability here"; break;
         case OUA_ABILITY_DARK_SECTOR: fallback = "Target outside radar coverage"; break;
         case OUA_ABILITY_COOLDOWN: fallback = "Special ability recharging"; break;
+        case OUA_NET_JOIN_FAILED: fallback = "Could not join the game at %s"; break;
+        case OUA_NET_JOIN_ADDRESS: fallback = "There is no such address."; break;
+        case OUA_NET_JOIN_NO_ANSWER: fallback = "No answer. Is the game open, and does UDP port 61234 reach it?"; break;
+        case OUA_NET_JOIN_FULL: fallback = "The game is full or has started."; break;
+        case OUA_NET_JOIN_NAME: fallback = "Your name is taken there."; break;
+        case OUA_NET_JOIN_VERSION: fallback = "The host has another version of the game."; break;
+        case OUA_NET_JOIN_DROPPED: fallback = "The connection broke off."; break;
         default: break;
     }
 

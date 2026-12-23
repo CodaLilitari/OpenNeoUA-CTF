@@ -112,8 +112,7 @@ void ZNDSingle::ProcessSystemPkt(Pkt* pkt)
 
     if (pkt->user == nullptr || (pkt->data[0] == SYS_MSG_HANDSHAKE && pkt->user && !pkt->user->IsOnline()))
     {
-        if (pkt->data[0] == SYS_MSG_HANDSHAKE && rd.size() >= 4 &&
-            session.open && session.HasSlot())
+        if (pkt->data[0] == SYS_MSG_HANDSHAKE && rd.size() >= 4)
         {
             uint8_t servstrSz = rd.readU8();
             uint8_t namestrSz = rd.readU8();
@@ -176,6 +175,13 @@ void ZNDSingle::ProcessSystemPkt(Pkt* pkt)
                         return;
                     }
                 }
+            }
+
+            // Every seat is taken, or the match has started.
+            if (!session.open || !session.HasSlot())
+            {
+                SrvSendConnErr(pkt->addr, ERR_CONN_FULL);
+                return;
             }
 
             CorrectName(nm);

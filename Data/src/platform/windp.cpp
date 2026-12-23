@@ -213,8 +213,6 @@ bool NC_STACK_windp::Connect(const std::string &connString)
                 case ZNDNet::EVENT_DISCONNECT:
                 case ZNDNet::EVENT_CONNERR:
                     {
-                        // The refusal reason used to be dropped; the UI still
-                        // says "Time OUT", the netlog now says why.
                         _connectFailure = evt->type == ZNDNet::EVENT_DISCONNECT
                             ? ZNDNet::CONNFAIL_DROPPED : ZNDNet::ConnectFailureFromRefusal(evt->value);
                         log_netlog("Connection to %s as %s failed: %s (transport code %u)\n",
@@ -580,10 +578,13 @@ size_t NC_STACK_windp::FlushBroadcastBuffer()
     return ret;
 }
 
+// 1 when every seat of the map is taken or the match starts, 0 when the lobby
+// has a free seat again. A locked session refuses newcomers (ERR_CONN_FULL).
 size_t NC_STACK_windp::LockSession(int *arg)
 {
-    // lock session
-    
+    if (connType == 1 && zcon && arg)
+        zcon->ShowSession(*arg == 0);
+
     return 0;
 }
 

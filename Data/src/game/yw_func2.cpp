@@ -30,6 +30,7 @@
 #include "game/yw_shell_menus.h"
 #include "world/net_factions.h"
 #include "game/yw_impl.h"
+#include "game/yw_netauto.h"
 #include "game/model_preview.h"
 
 void LayoutSaveLoadActionButtons(UserData *usr, bool deleteVisible)
@@ -1675,7 +1676,33 @@ void UserData::ConnectToServer(std::string connStr){
     }
     else
     {
-        printf("Can't connect: Time OUT\n");
+        uint32_t reason = Locale::OUA_NET_JOIN_NO_ANSWER;
+
+        switch ( p_YW->_netDriver->_connectFailure )
+        {
+        case ZNDNet::CONNFAIL_ADDRESS:
+            reason = Locale::OUA_NET_JOIN_ADDRESS;
+            break;
+        case ZNDNet::CONNFAIL_FULL:
+            reason = Locale::OUA_NET_JOIN_FULL;
+            break;
+        case ZNDNet::CONNFAIL_NAME:
+            reason = Locale::OUA_NET_JOIN_NAME;
+            break;
+        case ZNDNet::CONNFAIL_VERSION:
+            reason = Locale::OUA_NET_JOIN_VERSION;
+            break;
+        case ZNDNet::CONNFAIL_DROPPED:
+            reason = Locale::OUA_NET_JOIN_DROPPED;
+            break;
+        default:
+            break;
+        }
+
+        // Nobody is there to close the box when the -net-* flags join.
+        if ( !NetAuto::Active() )
+            ShowMenuMsgBox(0, fmt::sprintf(Locale::Text::OpenUA(Locale::OUA_NET_JOIN_FAILED), connStr),
+                           Locale::Text::OpenUA(reason), true);
     }
 }
 
