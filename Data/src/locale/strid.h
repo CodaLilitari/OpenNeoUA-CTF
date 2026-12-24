@@ -230,6 +230,9 @@ enum OPENUA_STRING
     // others, so that it stays the same whatever is appended to this list.
     OUA_FACTION_VOICES = 3950,
 
+    // Options menu: menu pictures of the PlayStation version.
+    OUA_PLAYSTATION_MENUS = 3951,
+
     // Cruiser extension. Appended to preserve every existing OpenNeoUA string ID.
     OUA_VS_CRUISER = 3166,
 

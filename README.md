@@ -18,6 +18,8 @@ engine for *Urban Assault* (1998). It has everything of that version, on its sta
 - **Voices for four factions** in network games: Black Sect, Sulgogars, Ghorkov and
   Taerkasten. *Faction Voices* in the Options switches them off, and `game.faction_voices`
   in `Data/OpenNeoUA.ini` does the same. → [How they were made](docs/faction-audio.md)
+- **The menu pictures of the PlayStation version**, if you have one of its prototype discs.
+  → [PlayStation menus](docs/playstation-menus.md)
 - **An interface for AI agents** that want to look at the game and play it.
   → [Agent control](docs/agent-control.md)
 

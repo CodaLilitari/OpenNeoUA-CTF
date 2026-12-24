@@ -626,6 +626,11 @@ void NC_STACK_ypaworld::UpdateGameShell()
     v16.field_4 = _GameShell->confFactionVoices ? 1 : 2;
     _GameShell->video_button->SetState(&v16);
 
+    _GameShell->confPlayStationMenus = System::IniConf::UiPlayStationMenus.Get<bool>();
+    v16.butID = 1201; // PlayStation Menus checkbox
+    v16.field_4 = _GameShell->confPlayStationMenus ? 1 : 2;
+    _GameShell->video_button->SetState(&v16);
+
     _GameShell->confGenesisListOrder = System::IniConf::UiGenesisListOrder.Get<std::string>();
 
     _GameShell->video_button->SetText(1156, _GameShell->p_YW->_gfxMode.name);

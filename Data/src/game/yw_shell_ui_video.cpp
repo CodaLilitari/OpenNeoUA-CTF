@@ -55,10 +55,12 @@ bool NC_STACK_ypaworld::CreateVideoControls()
     int menuWidth = _screenSize.x * 0.7;
     int posLeftPaddingX = (_screenSize.x - menuWidth) / 2;
 
-    // This screen has 18 rows. Where the last one would touch the bottom
-    // buttons (480 lines), they go one row lower here.
+    // This screen has 18 rows, and one more if the pictures of the PlayStation version are
+    // installed. Where the last one would touch the bottom buttons (480 lines), they go
+    // lower here.
+    const bool hasPlayStationMenus = yw_HasPlayStationMenus();
     const int rowHeight = _fontH + vertMenuSpace;
-    const int optionsButtonsY = std::max(bottomButtonsY, 18 * rowHeight);
+    const int optionsButtonsY = std::max(bottomButtonsY, (hasPlayStationMenus ? 19 : 18) * rowHeight);
 
     int v261 = 0;
     int v3 = 0;
@@ -1653,6 +1655,54 @@ bool NC_STACK_ypaworld::CreateVideoControls()
         if ( !_GameShell->video_button->Add(&btn_64arg) )
         {
             ypa_log_out("Unable to add Faction Voices label\n");
+            return false;
+        }
+    }
+
+    // PlayStation Menus, row 18. Without the pictures there is nothing to switch.
+    if ( hasPlayStationMenus )
+    {
+        btn_64arg.tileset_down = 19;
+        btn_64arg.tileset_up = 18;
+        btn_64arg.field_3A = 30;
+        btn_64arg.button_type = NC_STACK_button::TYPE_CHECKBX;
+        btn_64arg.xpos = 0;
+        btn_64arg.ypos = 18 * rowHeight;
+        btn_64arg.width = checkBoxWidth;
+        btn_64arg.caption = "g";
+        btn_64arg.caption2 = "g";
+        btn_64arg.downCode = 1332;
+        btn_64arg.upCode = 1333;
+        btn_64arg.pressedCode = 0;
+        btn_64arg.button_id = 1201;
+        btn_64arg.flags = 0;
+
+        if ( !_GameShell->video_button->Add(&btn_64arg) )
+        {
+            ypa_log_out("Unable to add PlayStation Menus checkbox\n");
+            return false;
+        }
+
+        btn_64arg.tileset_down = 16;
+        btn_64arg.tileset_up = 16;
+        btn_64arg.field_3A = 16;
+        btn_64arg.button_type = NC_STACK_button::TYPE_CAPTION;
+        btn_64arg.xpos = checkBoxWidth + buttonsSpace;
+        btn_64arg.width = dword_5A50B2 / 2;
+        btn_64arg.caption = Locale::Text::OpenUA(Locale::OUA_PLAYSTATION_MENUS);
+        btn_64arg.caption2.clear();
+        btn_64arg.downCode = 0;
+        btn_64arg.upCode = 0;
+        btn_64arg.pressedCode = 0;
+        btn_64arg.button_id = 0;
+        btn_64arg.flags = NC_STACK_button::FLAG_TEXT;
+        btn_64arg.txt_r = _iniColors[60].r;
+        btn_64arg.txt_g = _iniColors[60].g;
+        btn_64arg.txt_b = _iniColors[60].b;
+
+        if ( !_GameShell->video_button->Add(&btn_64arg) )
+        {
+            ypa_log_out("Unable to add PlayStation Menus label\n");
             return false;
         }
     }

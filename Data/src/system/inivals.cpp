@@ -99,6 +99,8 @@ Common::Ini::Key IniConf::GfxColorEff16("gfx.color_eff[16]", Common::Ini::KT_WOR
 Common::Ini::Key IniConf::UiMenuFont("ui.menu_font", Common::Ini::KT_STRING, std::string("Default"));
 // OpenNeoUA: yes = alpha/beta mouse cursors from Res/Retro, no = the release cursors of Res (vanilla).
 Common::Ini::Key IniConf::UiRetroCursors("ui.retro_cursors", Common::Ini::KT_BOOL, false);
+// Menu pictures of the unreleased PlayStation version. Without the pictures it has no effect.
+Common::Ini::Key IniConf::UiPlayStationMenus("ui.playstation_menus", Common::Ini::KT_BOOL, true);
 // OpenNeoUA: default/current virtual UI scaling style. yes = nearest/Retro, no = linear/Smooth.
 Common::Ini::Key IniConf::UiRetroInterface("ui.retro_interface", Common::Ini::KT_BOOL, true);
 // OpenNeoUA: the weapon-name panel did not exist in the vanilla HUD. Keep it
@@ -838,6 +840,7 @@ void IniConf::Init()
 
         , &UiMenuFont
         , &UiRetroCursors
+        , &UiPlayStationMenus
         , &UiRetroInterface
         , &UiWeaponName
         , &UiMapMarkerSound

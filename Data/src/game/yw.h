@@ -894,6 +894,7 @@ public:
     bool confRoboDeathSlowMo = false;
     bool confSpecialAbilities = false;
     bool confFactionVoices = true;
+    bool confPlayStationMenus = true;
     // OpenNeoUA: optional modern cockpit camera. The original first-person viewer remains
     // the default; OpenNeoUA.ini may opt into cockpit mode for the current session.
     bool cockpitCameraRuntimeMode = false;

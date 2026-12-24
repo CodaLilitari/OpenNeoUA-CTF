@@ -20,6 +20,9 @@ in the [README](../README.md), what was tested in [Tests](validation-status.md).
 - **Two faults of network games.** A frame longer than a quarter of a second no longer throws
   units out of the world, which ended the game, and the clocks of all players run at the same
   speed now. The first is offered upstream too, the second only described there.
+- **The menu can show the pictures of the PlayStation version.** A tool takes them from a
+  prototype disc, because they cannot be in this repository
+  ([how](playstation-menus.md)). Without them nothing changes, not even the options page.
 - **Building and packaging** follow the new layout, on Linux ([how](linux-build.md)) and on
   Windows ([how](windows-build.md)).
 
@@ -47,8 +50,8 @@ with them GitHub would give away access to its secrets together with the branch.
 They can be merged in any order. Those that contain another one say so in their text.
 
 Not offered: the interface for AI agents, ENet as a second transport, the map tool, the
-scripts for packages and live tests. They depend on more of this fork, or are a matter of
-taste. TeuZzZ can of course have any of them.
+PlayStation menus, the scripts for packages and live tests. They depend on more of this fork,
+or are a matter of taste. TeuZzZ can of course have any of them.
 
 ### When one of them is merged
 

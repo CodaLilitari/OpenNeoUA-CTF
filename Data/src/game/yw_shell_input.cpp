@@ -1049,6 +1049,11 @@ void UserData::GameShellUiHandleInput()
             confFactionVoices = r.code == 1330;
             _settingsChangeOptions |= SETTINGS_CHANGE_FACTION_VOICES;
         }
+        else if ( r.code == 1332 || r.code == 1333 ) // PlayStation Menus checkbox (checked, unchecked)
+        {
+            confPlayStationMenus = r.code == 1332;
+            _settingsChangeOptions |= SETTINGS_CHANGE_PLAYSTATION_MENUS;
+        }
         else if ( r.code == 1124 )
         {
             if ( (_settingsChangeOptions & 1) &&  _gfxMode != p_YW->_gfxMode && _gfxMode )

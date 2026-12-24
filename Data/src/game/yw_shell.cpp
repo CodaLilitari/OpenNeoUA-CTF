@@ -375,9 +375,33 @@ void TMapRegionsNet::UnloadImages()
     }
 }
 
-NC_STACK_bitmap *yw_LoadDatabaseBackground(bool workshop)
+// The menu pictures of the unreleased PlayStation version. They are the game's own and not
+// part of this repository: a tool takes them from a disc (docs/playstation-menus.md). Every
+// page of the menu has one of its own. The workshop keeps the picture made for it.
+static std::string PlayStationPicture(int mode)
 {
-    // Database backgrounds are loose Data assets so modders can replace them
+    switch ( mode )
+    {
+    case ENVMODE_TITLE:     return "PlayStation/title";
+    case ENVMODE_INPUT:     return "PlayStation/input";
+    case ENVMODE_SETTINGS:  return "PlayStation/options";
+    case ENVMODE_NETPLAY:   return "PlayStation/multiplayer";
+    case ENVMODE_SELPLAYER: return "PlayStation/save";
+    case ENVMODE_ABOUT:     return "PlayStation/about";
+    case ENVMODE_DATABASE:  return "PlayStation/database";
+    case ENVMODE_ARENA:     return "PlayStation/arena";
+    default:                return std::string();
+    }
+}
+
+bool yw_HasPlayStationMenus()
+{
+    return uaFileExist("data:levels/bg/PlayStation/title.png");
+}
+
+NC_STACK_bitmap *yw_LoadLooseBackground(const std::string &name)
+{
+    // These backgrounds are loose Data assets so modders can replace them
     // without editing world.ini. Use the same image loader already used by the
     // shell, preserving all currently supported image formats.
     static const char *extensions[] = {
@@ -397,7 +421,7 @@ NC_STACK_bitmap *yw_LoadDatabaseBackground(bool workshop)
 
     for ( const char *ext : extensions )
     {
-        const std::string fileName = std::string(workshop ? "Workshop." : "database.") + ext;
+        const std::string fileName = name + "." + ext;
         const std::string dataPath = std::string("data:levels/bg/") + fileName;
         if ( !uaFileExist(dataPath) )
             continue;
@@ -410,11 +434,11 @@ NC_STACK_bitmap *yw_LoadDatabaseBackground(bool workshop)
         if ( image )
         {
             Common::Env.SetPrefix("rsrc", oldRsrc);
-            ypa_log_out("OpenNeoUA Database background: %s\n", dataPath.c_str());
+            ypa_log_out("Menu background: %s\n", dataPath.c_str());
             return image;
         }
 
-        ypa_log_out("Warning: Could not load Database background %s; trying another supported format.\n", dataPath.c_str());
+        ypa_log_out("Warning: Could not load menu background %s; trying another supported format.\n", dataPath.c_str());
     }
 
     Common::Env.SetPrefix("rsrc", oldRsrc);
@@ -458,6 +482,14 @@ void sb_0x4e75e8__sub1(NC_STACK_ypaworld *yw, int mode)
         NC_STACK_bitmap *ilbm_finished_map = nullptr;
         NC_STACK_bitmap *ilbm_enabled_map = nullptr;
 
+        const std::string playStation = PlayStationPicture(mode);
+        if ( !playStation.empty() && System::IniConf::UiPlayStationMenus.Get<bool>() )
+        {
+            // Only the title shows the menu map, every other page the second picture.
+            NC_STACK_bitmap *&shown = mode == ENVMODE_TITLE ? ilbm_menu_map : ilbm_rollover_map;
+            shown = yw_LoadLooseBackground(playStation);
+        }
+
         switch ( mode )
         {
         case ENVMODE_TITLE:
@@ -475,7 +507,8 @@ void sb_0x4e75e8__sub1(NC_STACK_ypaworld *yw, int mode)
         case ENVMODE_DATABASE:
         case ENVMODE_WORKSHOP:
             menu_map  = yw->_globalMapRegions.menu_map[v38].PicName;
-            ilbm_rollover_map = yw_LoadDatabaseBackground(mode == ENVMODE_WORKSHOP);
+            if ( !ilbm_rollover_map )
+                ilbm_rollover_map = yw_LoadLooseBackground(mode == ENVMODE_WORKSHOP ? "Workshop" : "database");
             if ( !ilbm_rollover_map )
                 rollover_map = yw->_globalMapRegions.settings_map[v38].PicName;
             break;
@@ -495,7 +528,7 @@ void sb_0x4e75e8__sub1(NC_STACK_ypaworld *yw, int mode)
             break;
         }
 
-        if ( !menu_map.empty() )
+        if ( !menu_map.empty() && !ilbm_menu_map )
         {
             ilbm_menu_map = Utils::ProxyLoadImage({
                 {NC_STACK_rsrc::RSRC_ATT_NAME, menu_map},

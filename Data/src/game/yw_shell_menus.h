@@ -46,6 +46,7 @@ static constexpr int SETTINGS_CHANGE_WEAPON_VS_WEAPON_COLLISION = 0x4000000;
 static constexpr int SETTINGS_CHANGE_ROBO_DEATH_SLOWMO          = 0x8000000;
 static constexpr int SETTINGS_CHANGE_SPECIAL_ABILITIES          = 0x10000000;
 static constexpr int SETTINGS_CHANGE_FACTION_VOICES             = 0x20000000;
+static constexpr int SETTINGS_CHANGE_PLAYSTATION_MENUS          = 0x40000000;
 static constexpr int SETTINGS_CHANGE_RESTART_REQUIRED_GRAPHICS =
     SETTINGS_CHANGE_BLENDING | SETTINGS_CHANGE_MENU_FONT;
 static constexpr int MENU_MSGBOX_RESTORE_DEFAULT_KEYS = 1;
@@ -71,6 +72,7 @@ static constexpr bool OPTIONS_RESET_WEAPON_COLLISION = false;
 static constexpr bool OPTIONS_RESET_ROBO_DEATH_SLOWMO = true;
 static constexpr bool OPTIONS_RESET_SPECIAL_ABILITIES = false;
 static constexpr bool OPTIONS_RESET_FACTION_VOICES = true;
+static constexpr bool OPTIONS_RESET_PLAYSTATION_MENUS = true;
 
 // ---- globals defined in the core file ----
 extern int vertMenuSpace;

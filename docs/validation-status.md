@@ -3,6 +3,20 @@
 What was tested, how, and what was not. The newest entry comes first. Older entries describe
 the state of their time: file names and hashes in them belong to the old folder layout.
 
+## The PlayStation menus (23 December 2026, Red)
+
+On the same Linux computer, with the pictures from the prototypes of 17 February and 14 May 1999
+([PlayStation menus](playstation-menus.md)).
+
+- Every page of the menu at 1280x960, and the title, the options and the arenas at 640x480 and
+  1920x1080 as well.
+- Switching them off and on again in the Options, off after a restart, *Reset Defaults*, and a
+  change that is cancelled.
+- Without the pictures: the options page looks as before, and the other pages have the pictures
+  of the PC game.
+- Through all pages, off and on, into a match of Capture the Flag and out again, under the
+  address checker: nothing found.
+
 ## The new bots, and two faults of network games (23 December 2026, Red)
 
 On the same Linux computer. The numbers behind the rules of the bots are in

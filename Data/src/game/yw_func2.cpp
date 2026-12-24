@@ -878,6 +878,14 @@ void UserData::sb_0x46aa8c()
             ypa_log_out("WARNING: Could not save game.faction_voices to OpenNeoUA.ini\n");
     }
 
+    if ( _settingsChangeOptions & SETTINGS_CHANGE_PLAYSTATION_MENUS )
+    {
+        System::IniConf::UiPlayStationMenus.Value = confPlayStationMenus;
+
+        if ( !SaveKeyToOpenNeoUAIni("ui.playstation_menus", confPlayStationMenus ? "yes" : "no") )
+            ypa_log_out("WARNING: Could not save ui.playstation_menus to OpenNeoUA.ini\n");
+    }
+
     if ( _settingsChangeOptions & SETTINGS_CHANGE_ROBO_DEATH_SLOWMO )
     {
         if ( confRoboDeathSlowMo )
@@ -1358,6 +1366,11 @@ void UserData::sub_46A3C0()
     confFactionVoices = System::IniConf::GameFactionVoices.Get<bool>();
     v10.butID = 1200;
     v10.field_4 = confFactionVoices ? 1 : 2;
+    video_button->SetState(&v10);
+
+    confPlayStationMenus = System::IniConf::UiPlayStationMenus.Get<bool>();
+    v10.butID = 1201;
+    v10.field_4 = confPlayStationMenus ? 1 : 2;
     video_button->SetState(&v10);
     UpdateGfxOptionTexts();
     UpdateMenuFontText();
