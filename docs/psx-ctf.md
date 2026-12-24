@@ -134,6 +134,19 @@ that is out of the match is an easy point for everybody else.
 - In Deathmatch a destroyed Host Station is one point. The units that go down with it do
   not count.
 
+**The flag**
+
+| | Here | The prototype of 14 May 1999 |
+|---|---|---|
+| At home | ![The Resistance's flag at home](images/ctf-flag.jpg) | ![The Resistance's flag at home in the prototype](https://raw.githubusercontent.com/CodaLilitari/OpenUrbanAssaultPSX/main/docs/screenshots/may14-flag.png) |
+| Stolen | ![A Ghorkov vehicle with the stolen flag](images/ctf-stolen-flag.jpg) | ![A Ghorkov aircraft with the stolen flag, shot down](https://raw.githubusercontent.com/CodaLilitari/OpenUrbanAssaultPSX/main/docs/screenshots/may14-thief.png) |
+
+The prototype's flag is nine polygons in a pale tint of the faction's color. It does not move
+and always points the same way. Ours is a model of its own, 2.5 times as tall. It waves, has
+the full color of its faction and trails behind the vehicle that carries it. The size is a few
+constants at the top of `yw_arena_draw.cpp`. (For the pictures on the left the camera was
+placed by hand.)
+
 **Not there yet**
 
 - Capture the Flag between people over the network. The prototype has none either.
