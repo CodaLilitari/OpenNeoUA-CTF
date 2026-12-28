@@ -1,0 +1,36 @@
+{
+  "$schema": "https://recomp.fyi/schema/v1.json",
+  "game": "Urban Assault",
+  "wikidata": "Q3294047",
+  "system": "PC (Windows)",
+  "type": "port",
+  "project": "OpenNeoUA-CTF",
+  "status": "in-progress",
+  "targets": [
+    "Windows",
+    "Linux"
+  ],
+  "toolchain": "OpenNeoUA",
+  "approach": "This OpenNeoUA fork adds six-faction network play and brings Capture the Flag rules from the cancelled PlayStation version to the PC engine.",
+  "maintainers": [
+    {
+      "name": "Andrei Kiralv",
+      "link": "https://github.com/CodaLilitari"
+    }
+  ],
+  "links": [
+    {
+      "label": "Setup and game modes",
+      "url": "https://github.com/CodaLilitari/OpenNeoUA-CTF/blob/main/README.md"
+    },
+    {
+      "label": "Test results and limits",
+      "url": "https://github.com/CodaLilitari/OpenNeoUA-CTF/blob/main/docs/validation-status.md"
+    },
+    {
+      "label": "Optional PlayStation menus",
+      "url": "https://github.com/CodaLilitari/OpenNeoUA-CTF/blob/main/docs/playstation-menus.md"
+    }
+  ],
+  "notes": "Use your own PC game data. Arena supports Capture the Flag and Deathmatch against AI opponents. Six-player network games require compatible maps and matching clients. PlayStation menu art is optional."
+}
